@@ -24,9 +24,14 @@ uploads/
 *.iml
 .vscode/
 
-# Secrets / local environment overrides
+# Secrets / local environment overrides / SSL certs
 .env
-.env.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
 
 # OS generated files
 .DS_Store

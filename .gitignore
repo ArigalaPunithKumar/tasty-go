@@ -19,7 +19,12 @@ uploads/
 *.iml
 .vscode/
 .env
-.env.local
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
 
 # OS generated files
 .DS_Store
