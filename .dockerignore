@@ -1,0 +1,14 @@
+.git/
+.metadata/
+Servers/
+TastyGo/build/
+TastyGo/target/
+TastyGo/uploads/
+TastyGo/.settings/
+.env
+.env.*
+*.log
+*.pem
+*.key
+*.p12
+*.jks
