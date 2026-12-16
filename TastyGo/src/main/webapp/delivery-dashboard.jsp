@@ -1,0 +1,450 @@
+<%@ page language="java" contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ page import="java.util.ArrayList, java.util.List, java.util.Map, java.util.regex.Matcher, java.util.regex.Pattern, com.tastygo.model.Order, com.tastygo.model.OrderItem, com.tastygo.model.User, com.tastygo.util.HtmlUtil" %>
+<%
+	User rider = (User) session.getAttribute("user");
+	List<Order> orders = (List<Order>) request.getAttribute("orders");
+	Map<Integer, List<OrderItem>> orderItemsMap = (Map<Integer, List<OrderItem>>) request.getAttribute("orderItemsMap");
+	if (rider == null || orders == null) {
+		response.sendRedirect("login.jsp");
+		return;
+	}
+	boolean riderOnline = Boolean.TRUE.equals(request.getAttribute("riderOnline"));
+	String activeSection = (String) request.getAttribute("activeSection");
+	if (activeSection == null || activeSection.isEmpty()) activeSection = "active";
+
+	List<Order> pickupAndActive = new ArrayList<>();
+	List<Order> kitchenWaiting = new ArrayList<>();
+	List<Order> allActiveOrders = new ArrayList<>();
+	List<Order> completedDeliveries = new ArrayList<>();
+	double codCollected = 0.0;
+	for (Order o : orders) {
+		String st = o.getStatus() == null ? "" : o.getStatus().toUpperCase();
+		if ("DELIVERED".equals(st)) {
+			completedDeliveries.add(o);
+			if ("COD".equalsIgnoreCase(o.getPaymentMode())) {
+				codCollected += o.getTotalAmount();
+			}
+		} else if ("READY".equals(st) || "PICKED_UP".equals(st) || "ON_THE_WAY".equals(st)) {
+			pickupAndActive.add(o);
+		} else if ("PLACED".equals(st) || "ACCEPTED".equals(st) || "PREPARING".equals(st)) {
+			kitchenWaiting.add(o);
+		}
+	}
+	allActiveOrders.addAll(pickupAndActive);
+	allActiveOrders.addAll(kitchenWaiting);
+	double totalPayoutEarned = completedDeliveries.size() * 45.0;
+	Pattern gpsPattern = Pattern.compile("GPS:\\s*([0-9.-]+),\\s*([0-9.-]+)");
+%>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Delivery Partner Portal — TastyGo</title>
+	<link rel="stylesheet" href="assets/css/tokens.css">
+	<link rel="stylesheet" href="assets/css/base.css">
+	<link rel="stylesheet" href="assets/css/components.css">
+	<link rel="stylesheet" href="assets/css/dashboards.css">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261216c">
+</head>
+<body class="mvc-body">
+	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>
+
+	<div class="portal-container">
+		<div class="portal-shell">
+			<!-- Rider Sidebar -->
+			<aside class="portal-sidebar">
+				<span class="badge badge-success" style="margin-bottom:8px;">DELIVERY PARTNER</span>
+				<h2 class="portal-sidebar-title"><%= HtmlUtil.esc(rider.getFullName()) %></h2>
+				<p style="font-size:0.8rem;color:var(--color-dark-text-muted);margin:0 0 12px;">
+					ID: TG-RDR-<%= rider.getUserId() %> &bull; <%= HtmlUtil.esc(rider.getPhone() != null ? rider.getPhone() : "") %><br>
+					Hub: <%= HtmlUtil.esc(rider.getAddress() != null && !rider.getAddress().isEmpty() ? rider.getAddress() : "Not set") %>
+				</p>
+
+				<!-- Live Rider GPS Sharing Box -->
+				<div style="padding:10px 12px;border-radius:12px;background:var(--color-dark-card);margin-bottom:10px;">
+					<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+						<span style="font-size:0.8rem;font-weight:700;color:#fff;">Live Rider GPS</span>
+						<button type="button" id="rider-share-gps-btn" class="mvc-btn mvc-btn-primary mvc-btn-sm" style="padding:5px 10px;font-size:0.75rem;">
+							Share Location
+						</button>
+					</div>
+					<div id="rider-gps-status" style="font-size:0.74rem;color:var(--color-dark-text-muted);margin-top:6px;">
+						<% if (rider.getCurrentLat() != null && rider.getCurrentLng() != null) { %>
+							GPS Active: <%= String.format(java.util.Locale.US, "%.4f, %.4f", rider.getCurrentLat(), rider.getCurrentLng()) %>
+						<% } else { %>
+							Click Share Location to allow GPS permissions for live tracking
+						<% } %>
+					</div>
+				</div>
+
+				<!-- Online / Offline Duty Toggle persisted to TastyGoDB -->
+				<form action="delivery-dashboard" method="post" style="padding:12px;border-radius:12px;background:var(--color-dark-card);display:flex;align-items:center;justify-content:space-between;gap:10px;">
+					<input type="hidden" name="action" value="toggleDuty">
+					<input type="hidden" name="section" value="<%= HtmlUtil.esc(activeSection) %>">
+					<div>
+						<div style="font-size:0.86rem;font-weight:700;color:#fff;"><%= riderOnline ? "Online &amp; Active" : "Offline / Break" %></div>
+						<div style="font-size:0.74rem;color:var(--color-dark-text-muted);"><%= riderOnline ? "Available for orders" : "Hidden from checkout" %></div>
+					</div>
+					<button type="submit" class="mvc-btn mvc-btn-sm <%= riderOnline ? "mvc-btn-primary" : "mvc-btn-outline" %>"
+						style="<%= riderOnline ? "background:#168A5B;" : "color:#fff;border-color:#5A4B45;background:transparent;" %>">
+						<%= riderOnline ? "ON" : "OFF" %>
+					</button>
+				</form>
+
+				<nav class="portal-nav-list" aria-label="Delivery Navigation">
+					<a href="delivery-dashboard?section=active" class="portal-nav-btn <%= "active".equals(activeSection) ? "active" : "" %>">
+						<span>All Active Orders &amp; Chats</span>
+						<span class="portal-nav-count"><%= allActiveOrders.size() %></span>
+					</a>
+					<a href="delivery-dashboard?section=available" class="portal-nav-btn <%= "available".equals(activeSection) ? "active" : "" %>">
+						<span>Kitchen Preparing Queue</span>
+						<span class="portal-nav-count"><%= kitchenWaiting.size() %></span>
+					</a>
+					<a href="delivery-dashboard?section=history" class="portal-nav-btn <%= "history".equals(activeSection) ? "active" : "" %>">
+						<span>Completed Trips</span>
+						<span class="portal-nav-count"><%= completedDeliveries.size() %></span>
+					</a>
+					<a href="delivery-dashboard?section=earnings" class="portal-nav-btn <%= "earnings".equals(activeSection) ? "active" : "" %>">
+						<span>Earnings &amp; COD</span>
+					</a>
+					<a href="delivery-dashboard?section=profile" class="portal-nav-btn <%= "profile".equals(activeSection) ? "active" : "" %>">
+						<span>My Profile</span>
+					</a>
+				</nav>
+			</aside>
+
+			<!-- Delivery Workspace -->
+			<main class="portal-main">
+				<!-- Swiggy/Zomato style KPI Bar -->
+				<div class="kpi-grid">
+					<div class="kpi-card">
+						<div class="kpi-label">Delivery Earnings</div>
+						<div class="kpi-value">&#8377;<%= String.format("%.0f", totalPayoutEarned) %></div>
+						<div class="kpi-delta text-success">&#8377;45/trip base + incentives</div>
+					</div>
+					<div class="kpi-card">
+						<div class="kpi-label">Trips Completed</div>
+						<div class="kpi-value"><%= completedDeliveries.size() %></div>
+						<div class="kpi-delta text-primary"><%= riderOnline ? "Online on duty" : "Currently offline" %></div>
+					</div>
+					<div class="kpi-card">
+						<div class="kpi-label">Active Pickups / Trips</div>
+						<div class="kpi-value"><%= pickupAndActive.size() %></div>
+						<div class="kpi-delta text-secondary"><%= kitchenWaiting.size() %> in kitchen prep</div>
+					</div>
+					<div class="kpi-card">
+						<div class="kpi-label">COD Cash Collected</div>
+						<div class="kpi-value">&#8377;<%= String.format("%.0f", codCollected) %></div>
+						<div class="kpi-delta text-secondary">Syncs with weekly payout</div>
+					</div>
+				</div>
+
+				<% if (!riderOnline) { %>
+					<div class="mvc-alert-error" style="margin:0;">
+						You are currently <strong>Offline</strong>. Customers see "No delivery partner is available" until a rider toggles <strong>ON</strong>.
+					</div>
+				<% } %>
+
+				<% if ("active".equals(activeSection) || "available".equals(activeSection)) {
+					List<Order> listToShow = "active".equals(activeSection) ? allActiveOrders : kitchenWaiting;
+				%>
+					<section class="mvc-panel">
+						<div class="portal-section-header">
+							<div>
+								<h1 class="mvc-title" style="margin:0;">
+									<%= "active".equals(activeSection) ? "Active Orders, Pickups &amp; Customer Chats" : "Upcoming Orders Preparing in Kitchen" %>
+								</h1>
+								<p class="mvc-subtitle">Live pickup locations, customer delivery details, and real-time order chat.</p>
+							</div>
+							<a href="delivery-dashboard?section=<%= HtmlUtil.esc(activeSection) %>" class="mvc-btn mvc-btn-outline mvc-btn-sm">Refresh Queue</a>
+						</div>
+
+						<% if (listToShow.isEmpty()) { %>
+							<p class="mvc-meta">No orders in this queue right now.</p>
+						<% } else { %>
+							<div style="display:flex;flex-direction:column;gap:16px;">
+								<% for (Order o : listToShow) {
+									String st = o.getStatus() == null ? "PLACED" : o.getStatus().toUpperCase();
+									List<OrderItem> oItems = orderItemsMap != null ? orderItemsMap.get(o.getOrderId()) : null;
+									boolean isCod = "COD".equalsIgnoreCase(o.getPaymentMode());
+									Matcher gm = o.getDeliveryAddress() != null ? gpsPattern.matcher(o.getDeliveryAddress()) : null;
+									String mapsUrl = (gm != null && gm.find())
+											? "https://www.google.com/maps?q=" + gm.group(1) + "," + gm.group(2)
+											: null;
+									String custDisplayName = (o.getCustomerName() != null && !o.getCustomerName().trim().isEmpty())
+											? o.getCustomerName()
+											: ("Customer #" + o.getCustomerId());
+								%>
+									<article class="delivery-job-card">
+										<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+											<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+												<strong style="font-size:1.08rem;">Order #<%= o.getOrderId() %></strong>
+												<span class="mvc-pill <%= "READY".equals(st) ? "mvc-badge-success" : "ON_THE_WAY".equals(st) ? "mvc-badge-warn" : "mvc-badge-info" %>"><%= HtmlUtil.esc(st) %></span>
+												<span class="mvc-pill <%= isCod ? "mvc-badge-danger" : "mvc-badge-success" %>">
+													<%= isCod ? "COD: Collect Rs." + String.format("%.2f", o.getTotalAmount()) : "PREPAID (" + HtmlUtil.esc(o.getPaymentMode()) + ")" %>
+												</span>
+											</div>
+											<div style="font-weight:700;color:#168A5B;">Rider Payout: &#8377;45.00</div>
+										</div>
+
+										<div class="route-grid">
+											<div class="route-box">
+												<div class="mvc-meta" style="font-weight:700;text-transform:uppercase;font-size:0.74rem;color:var(--color-primary);">1. Pickup From Restaurant</div>
+												<div style="font-weight:700;margin-top:4px;"><%= HtmlUtil.esc(o.getRestaurantName() != null ? o.getRestaurantName() : "Kitchen #" + o.getRestaurantId()) %></div>
+												<div class="mvc-meta" style="margin-top:2px;"><%= HtmlUtil.esc(o.getRestaurantAddress() != null ? o.getRestaurantAddress() : "Bengaluru Kitchen Hub") %></div>
+											</div>
+											<div class="route-box">
+												<div class="mvc-meta" style="font-weight:700;text-transform:uppercase;font-size:0.74rem;color:#168A5B;">2. Deliver To Customer</div>
+												<div style="font-weight:700;margin-top:4px;">
+													<%= HtmlUtil.esc(custDisplayName) %>
+													<% if (o.getCustomerPhone() != null && !o.getCustomerPhone().isEmpty()) { %>
+														&bull; Ph: <%= HtmlUtil.esc(o.getCustomerPhone()) %>
+													<% } %>
+												</div>
+												<div class="mvc-meta" style="margin-top:2px;"><%= HtmlUtil.esc(o.getDeliveryAddress()) %></div>
+												<% if (mapsUrl != null) { %>
+													<a href="<%= mapsUrl %>" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:0.82rem;font-weight:700;color:var(--color-primary);">Open Live GPS Map &rarr;</a>
+												<% } %>
+											</div>
+										</div>
+
+										<div style="background:var(--color-surface-muted);padding:10px 14px;border-radius:10px;margin-bottom:12px;font-size:0.88rem;">
+											<strong>Delivery Items:</strong>
+											<% if (oItems != null && !oItems.isEmpty()) { %>
+												<ul style="margin:6px 0 0;padding-left:18px;">
+													<% for (OrderItem oi : oItems) { %>
+														<li>
+															<strong><%= oi.getQuantity() %>&times; <%= HtmlUtil.esc(oi.getItemName() != null ? oi.getItemName() : "Dish #" + oi.getMenuItemId()) %></strong>
+															(&#8377;<%= String.format("%.2f", oi.getItemTotal()) %>)
+														</li>
+													<% } %>
+												</ul>
+											<% } else { %>
+												<span class="mvc-meta">Order total &#8377;<%= String.format("%.2f", o.getTotalAmount()) %></span>
+											<% } %>
+										</div>
+
+										<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+											<% if ("READY".equals(st) || "PLACED".equals(st) || "ACCEPTED".equals(st) || "PREPARING".equals(st)) { %>
+												<form action="delivery-dashboard" method="post">
+													<input type="hidden" name="orderId" value="<%= o.getOrderId() %>">
+													<input type="hidden" name="section" value="<%= HtmlUtil.esc(activeSection) %>">
+													<input type="hidden" name="status" value="PICKED_UP">
+													<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm">Confirm Order Pickup</button>
+												</form>
+											<% } %>
+											<% if ("PICKED_UP".equals(st)) { %>
+												<form action="delivery-dashboard" method="post">
+													<input type="hidden" name="orderId" value="<%= o.getOrderId() %>">
+													<input type="hidden" name="section" value="<%= HtmlUtil.esc(activeSection) %>">
+													<input type="hidden" name="status" value="ON_THE_WAY">
+													<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm">Start Delivery Trip</button>
+												</form>
+											<% } %>
+											<% if ("ON_THE_WAY".equals(st)) { %>
+												<form action="delivery-dashboard" method="post">
+													<input type="hidden" name="orderId" value="<%= o.getOrderId() %>">
+													<input type="hidden" name="section" value="<%= HtmlUtil.esc(activeSection) %>">
+													<input type="hidden" name="status" value="DELIVERED">
+													<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm" style="background:#168A5B;">Complete Delivery &amp; Verify Handover</button>
+												</form>
+											<% } %>
+										</div>
+
+										<div class="tg-live-tracking-widget" data-order-id="<%= o.getOrderId() %>" data-chat-only="true" style="margin-top:14px;border-top:1px solid var(--color-border);padding-top:12px;">
+											<div style="font-weight:700;font-size:0.9rem;margin-bottom:8px;">Live Chat with Customer (<%= HtmlUtil.esc(custDisplayName) %>)</div>
+											<div class="tg-chat-messages" style="display:flex;flex-direction:column;gap:8px;max-height:175px;overflow-y:auto;padding:10px;background:var(--color-surface-muted);border-radius:12px;margin-bottom:6px;"></div>
+											<div class="tg-chat-status mvc-meta" style="font-size:0.76rem;color:#D9381E;margin-bottom:6px;"></div>
+											<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+												<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="Picked up your order">Picked up your order</button>
+												<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="On the way — 5 mins">On the way — 5 mins</button>
+												<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="Reached your gate">Reached your gate</button>
+											</div>
+											<form class="tg-chat-form" style="display:flex;gap:8px;">
+												<input type="text" class="mvc-input tg-chat-input" placeholder="Message customer..." maxlength="400" style="flex:1;">
+												<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm">Send</button>
+											</form>
+										</div>
+									</article>
+								<% } %>
+							</div>
+						<% } %>
+					</section>
+				<% } %>
+
+				<% if ("history".equals(activeSection)) { %>
+					<section class="mvc-panel">
+						<div class="portal-section-header">
+							<div>
+								<h1 class="mvc-title" style="margin:0;">Completed Deliveries (<%= completedDeliveries.size() %>)</h1>
+								<p class="mvc-subtitle">All successfully handed-over customer orders with delivery items.</p>
+							</div>
+						</div>
+						<div class="table-wrap">
+							<table class="data-table">
+								<thead>
+									<tr>
+										<th>Order ID</th>
+										<th>Pickup Restaurant</th>
+										<th>Customer &amp; Dropoff</th>
+										<th>Items Delivered</th>
+										<th>Payment</th>
+										<th>Rider Fee</th>
+									</tr>
+								</thead>
+								<tbody>
+									<% for (Order o : completedDeliveries) {
+										List<OrderItem> oItems = orderItemsMap != null ? orderItemsMap.get(o.getOrderId()) : null;
+									%>
+										<tr>
+											<td><strong>#<%= o.getOrderId() %></strong></td>
+											<td><%= HtmlUtil.esc(o.getRestaurantName() != null ? o.getRestaurantName() : "Kitchen #" + o.getRestaurantId()) %></td>
+											<td>
+												<div style="font-weight:700;"><%= HtmlUtil.esc(o.getCustomerName() != null ? o.getCustomerName() : "Customer #" + o.getCustomerId()) %></div>
+												<div class="mvc-meta"><%= HtmlUtil.esc(o.getDeliveryAddress()) %></div>
+											</td>
+											<td>
+												<% if (oItems != null && !oItems.isEmpty()) {
+													for (OrderItem oi : oItems) { %>
+														<div><%= oi.getQuantity() %>&times; <%= HtmlUtil.esc(oi.getItemName() != null ? oi.getItemName() : "Dish #" + oi.getMenuItemId()) %></div>
+												<% } } %>
+											</td>
+											<td><%= HtmlUtil.esc(o.getPaymentMode()) %> (&#8377;<%= String.format("%.2f", o.getTotalAmount()) %>)</td>
+											<td><span class="mvc-pill mvc-badge-success">+&#8377;45.00</span></td>
+										</tr>
+									<% } %>
+								</tbody>
+							</table>
+						</div>
+					</section>
+				<% } %>
+
+				<% if ("earnings".equals(activeSection)) { %>
+					<section class="mvc-panel">
+						<div class="portal-section-header">
+							<div>
+								<h1 class="mvc-title" style="margin:0;">Rider Payouts &amp; COD Settlement</h1>
+								<p class="mvc-subtitle">Calculated live from completed orders in <code>FOOD_ORDER</code>.</p>
+							</div>
+						</div>
+						<div class="route-grid">
+							<div class="route-box">
+								<div class="mvc-meta">Base Delivery Earnings (<%= completedDeliveries.size() %> trips &times; &#8377;45)</div>
+								<div class="kpi-value" style="color:#168A5B;">&#8377;<%= String.format("%.2f", totalPayoutEarned) %></div>
+							</div>
+							<div class="route-box">
+								<div class="mvc-meta">Cash-On-Delivery Collected</div>
+								<div class="kpi-value">&#8377;<%= String.format("%.2f", codCollected) %></div>
+							</div>
+							<div class="route-box">
+								<div class="mvc-meta">Rider KYC &amp; Fleet Status</div>
+								<div style="font-weight:700;margin-top:8px;">Verified Active &bull; <%= HtmlUtil.esc(rider.getEmail()) %></div>
+							</div>
+						</div>
+					</section>
+				<% } %>
+
+				<% if ("profile".equals(activeSection)) { %>
+					<section class="mvc-panel">
+						<div class="portal-section-header">
+							<div>
+								<h1 class="mvc-title" style="margin:0;">Delivery Partner Profile</h1>
+								<p class="mvc-subtitle">Manage your rider contact details, active zone hub, and vehicle verification status.</p>
+							</div>
+							<span class="mvc-pill <%= riderOnline ? "mvc-badge-success" : "mvc-badge-danger" %>"><%= riderOnline ? "ONLINE & VERIFIED" : "OFFLINE" %></span>
+						</div>
+
+						<form action="delivery-dashboard" method="post" class="portal-form-grid">
+							<input type="hidden" name="action" value="updateProfile">
+							<input type="hidden" name="section" value="profile">
+							<div class="mvc-form-group">
+								<label>Full Name *</label>
+								<input type="text" name="fullName" class="mvc-input" required value="<%= HtmlUtil.esc(rider.getFullName()) %>">
+							</div>
+							<div class="mvc-form-group">
+								<label>Email Address</label>
+								<input type="email" class="mvc-input" value="<%= HtmlUtil.esc(rider.getEmail()) %>" readonly>
+							</div>
+							<div class="mvc-form-group">
+								<label>Phone Number *</label>
+								<input type="tel" name="phone" class="mvc-input" required value="<%= HtmlUtil.esc(rider.getPhone()) %>">
+							</div>
+							<div class="mvc-form-group">
+								<label>Assigned Hub / Address</label>
+								<input type="text" name="address" class="mvc-input" value="<%= HtmlUtil.esc(rider.getAddress()) %>">
+							</div>
+							<div class="mvc-form-group">
+								<label>Rider Account Status</label>
+								<input type="text" class="mvc-input" value="ID #<%= rider.getUserId() %> &bull; <%= riderOnline ? "Online" : "Offline" %>" readonly>
+							</div>
+							<div>
+								<button type="submit" class="mvc-btn mvc-btn-primary" style="width:100%;height:42px;">Save Rider Profile</button>
+							</div>
+						</form>
+					</section>
+				<% } %>
+			</main>
+		</div>
+	</div>
+
+	<script>
+	(function () {
+		const shareBtn = document.getElementById('rider-share-gps-btn');
+		const statusEl = document.getElementById('rider-gps-status');
+		const isOnline = <%= riderOnline %>;
+
+		async function pushCoords(lat, lng) {
+			try {
+				const body = new URLSearchParams({ action: 'updateLocation', lat: String(lat), lng: String(lng), ajax: '1' });
+				const res = await fetch('delivery-dashboard', {
+					method: 'POST',
+					headers: {
+						'X-Requested-With': 'fetch',
+						'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+					},
+					body: body.toString()
+				});
+				if (res.ok && statusEl) {
+					statusEl.textContent = 'Live GPS Shared: ' + Number(lat).toFixed(4) + ', ' + Number(lng).toFixed(4);
+					statusEl.style.color = '#7EE7B8';
+				}
+			} catch (_) {}
+		}
+
+		function requestRiderLocation(manual) {
+			if (!navigator.geolocation) {
+				if (statusEl) statusEl.textContent = 'Geolocation not supported by this browser.';
+				return;
+			}
+			if (statusEl && manual) statusEl.textContent = 'Requesting GPS permission...';
+			navigator.geolocation.getCurrentPosition(
+				function (pos) {
+					pushCoords(pos.coords.latitude, pos.coords.longitude);
+				},
+				function (err) {
+					if (statusEl) {
+						statusEl.textContent = 'Location permission needed (' + err.message + ')';
+						statusEl.style.color = '#F9D65C';
+					}
+				},
+				{ enableHighAccuracy: true, timeout: 10000 }
+			);
+		}
+
+		if (shareBtn) {
+			shareBtn.addEventListener('click', function () { requestRiderLocation(true); });
+		}
+		if (isOnline && navigator.geolocation) {
+			requestRiderLocation(false);
+			navigator.geolocation.watchPosition(
+				function (pos) { pushCoords(pos.coords.latitude, pos.coords.longitude); },
+				function () {},
+				{ enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
+			);
+		}
+	})();
+	</script>
+	<script defer src="assets/js/mvc-live-tracking.js?v=20261216c"></script>
+</body>
+</html>

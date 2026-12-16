@@ -1,0 +1,101 @@
+/* ==========================================================================
+   TastyGo Design System — Design Tokens
+   ========================================================================== */
+
+:root {
+  /* Brand & Accent Colours (Culinary Palette: Roasted Tomato, Saffron & Fresh Herb) */
+  --color-primary: #D9381E;
+  --color-primary-hover: #B82B14;
+  --color-primary-soft: rgba(217, 56, 30, 0.11);
+  --color-primary-softer: rgba(217, 56, 30, 0.06);
+
+  --color-secondary: #F49824;
+  --color-secondary-hover: #DC8313;
+  --color-secondary-soft: rgba(244, 152, 36, 0.14);
+
+  --color-accent: #F9D65C;
+  --color-accent-soft: rgba(249, 214, 92, 0.24);
+
+  /* Surfaces & Text (Warm Culinary Cream & Roasted Espresso) */
+  --color-bg: #FBF8F4;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #F5EFE8;
+  --color-text: #231A16;
+  --color-text-secondary: #6F625C;
+  --color-text-muted: #958780;
+  --color-border: #EAE1D8;
+  --color-border-strong: #D9CCC0;
+
+  /* Semantic Colours */
+  --color-success: #168A5B;
+  --color-success-soft: rgba(22, 138, 91, 0.11);
+  --color-error: #C93246;
+  --color-error-soft: rgba(201, 50, 70, 0.11);
+  --color-warning: #D9821E;
+  --color-warning-soft: rgba(217, 130, 30, 0.12);
+  --color-rating-bg: #187A4A;
+
+  /* Dark Surface Palette (Tandoor Charcoal & Cast Iron) */
+  --color-dark-bg: #1A1412;
+  --color-dark-card: #271F1C;
+  --color-dark-border: #3D312C;
+  --color-dark-text: #FAF5F0;
+  --color-dark-text-muted: #B6A8A0;
+
+  /* Typography */
+  --font-heading: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  /* 4px-Based Spacing Scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Border Radii */
+  --radius-btn: 10px;
+  --radius-input: 12px;
+  --radius-food-img: 14px;
+  --radius-card: 18px;
+  --radius-promo: 22px;
+  --radius-modal: 22px;
+  --radius-sheet: 24px 24px 0 0;
+  --radius-pill: 999px;
+
+  /* Elevation & Shadows */
+  --shadow-card: 0 4px 18px rgba(48, 30, 20, 0.06);
+  --shadow-card-hover: 0 10px 28px rgba(48, 30, 20, 0.12);
+  --shadow-floating-cart: 0 14px 34px rgba(35, 26, 22, 0.22);
+  --shadow-modal: 0 22px 54px rgba(26, 20, 18, 0.26);
+  --shadow-dropdown: 0 12px 30px rgba(48, 30, 20, 0.12);
+
+  /* Layout */
+  --container-max: 1240px;
+  --nav-height: 74px;
+  --mobile-nav-height: 66px;
+
+  /* Transitions */
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-btn: 170ms;
+  --dur-card: 210ms;
+  --dur-modal: 220ms;
+  --dur-sheet: 270ms;
+  --dur-dropdown: 170ms;
+  --dur-toast: 200ms;
+  --dur-page: 180ms;
+
+  /* Z-index layers */
+  --z-sticky: 20;
+  --z-header: 40;
+  --z-dropdown: 50;
+  --z-floating-cart: 55;
+  --z-mobile-nav: 60;
+  --z-backdrop: 80;
+  --z-modal: 90;
+  --z-toast: 100;
+}

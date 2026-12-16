@@ -1,0 +1,144 @@
+<%@ page import="com.tastygo.model.User, com.tastygo.model.Cart, com.tastygo.util.HtmlUtil, com.tastygo.util.RoleGuardUtil" %>
+<%
+	User navUser = (User) session.getAttribute("user");
+	String operationalPortal = RoleGuardUtil.getOperationalPortal(navUser);
+	Cart navCart = (Cart) session.getAttribute("cart");
+	int navCartCount = (navCart != null) ? navCart.getTotalItems() : 0;
+	String navSearchQuery = (String) request.getAttribute("searchQuery");
+	String brandHref = (operationalPortal != null) ? operationalPortal : "home";
+	String brandSuffix = "";
+	if ("admin-dashboard".equals(operationalPortal)) {
+		brandSuffix = " Admin";
+	} else if ("delivery-dashboard".equals(operationalPortal)) {
+		brandSuffix = " Delivery";
+	} else if ("partner-dashboard".equals(operationalPortal)) {
+		brandSuffix = " Partner";
+	}
+%>
+<header class="mvc-header">
+	<div class="mvc-header-inner <%= operationalPortal != null ? "is-portal" : "" %>">
+		<a href="<%= brandHref %>" class="mvc-brand">
+			<span class="mvc-brand-badge">T</span>
+			<span>TastyGo<%= brandSuffix %></span>
+		</a>
+
+		<% if (operationalPortal == null) { %>
+			<form action="home" method="get" class="mvc-search-form">
+				<input type="text" name="q" class="mvc-input" placeholder="Search restaurants, biryani, dosa..."
+					value="<%= HtmlUtil.esc(navSearchQuery) %>">
+				<button type="submit" class="mvc-btn mvc-btn-primary">Search</button>
+			</form>
+		<% } %>
+
+		<nav class="mvc-nav-links">
+			<% if (operationalPortal != null) { %>
+				<% if ("admin-dashboard".equals(operationalPortal)) { %>
+					<a href="admin-dashboard" class="mvc-nav-link">Admin Portal</a>
+					<span class="mvc-pill"><%= HtmlUtil.esc(navUser.getFullName()) %></span>
+				<% } else if ("partner-dashboard".equals(operationalPortal)) { %>
+					<a href="partner-dashboard" class="mvc-nav-link">Partner Portal</a>
+					<span class="mvc-pill"><%= HtmlUtil.esc(navUser.getFullName()) %></span>
+				<% } else if ("delivery-dashboard".equals(operationalPortal)) { %>
+					<a href="delivery-dashboard" class="mvc-nav-link">Delivery Portal</a>
+					<a href="delivery-dashboard?section=profile" class="mvc-nav-link">My Profile (<%= HtmlUtil.esc(navUser.getFullName()) %>)</a>
+				<% } %>
+				<a href="logout" class="mvc-btn mvc-btn-outline mvc-btn-sm js-confirm-logout">Logout</a>
+			<% } else { %>
+				<a href="home" class="mvc-nav-link">Restaurants</a>
+				<a href="cart.jsp" class="mvc-nav-link">Cart (<span id="mvc-nav-cart-count"><%= navCartCount %></span>)</a>
+				<% if (navUser == null) { %>
+					<a href="login.jsp" class="mvc-btn mvc-btn-outline mvc-btn-sm">Login</a>
+					<a href="signup.jsp" class="mvc-btn mvc-btn-primary mvc-btn-sm">Sign Up</a>
+				<% } else { %>
+					<a href="orders" class="mvc-nav-link">My Orders</a>
+					<a href="support" class="mvc-nav-link">Support</a>
+					<a href="profile" class="mvc-nav-link"><%= HtmlUtil.esc(navUser.getFullName()) %></a>
+					<a href="logout" class="mvc-btn mvc-btn-outline mvc-btn-sm js-confirm-logout">Logout</a>
+				<% } %>
+			<% } %>
+		</nav>
+	</div>
+</header>
+
+<!-- Custom In-UI Confirmation Modal (No browser alert/confirm popups) -->
+<div id="tg-ui-confirm" hidden aria-modal="true" role="dialog" aria-labelledby="tg-confirm-title"
+	style="position:fixed;inset:0;z-index:9999;background:rgba(26,20,18,0.58);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;padding:20px;">
+	<div id="tg-ui-confirm-card" style="width:100%;max-width:420px;background:#fff;border-radius:22px;padding:24px;border:1px solid #EAE1D8;box-shadow:0 20px 50px rgba(26,20,18,0.28);transform:scale(0.95);opacity:0;transition:transform 0.18s ease, opacity 0.18s ease;">
+		<h2 id="tg-confirm-title" style="margin:0 0 8px;font-family:'Manrope',sans-serif;font-size:1.22rem;color:#231A16;">Confirm Action</h2>
+		<p id="tg-confirm-msg" style="margin:0 0 20px;color:#6F625C;font-size:0.94rem;line-height:1.5;"></p>
+		<div style="display:flex;justify-content:flex-end;gap:10px;">
+			<button type="button" id="tg-confirm-cancel" class="mvc-btn mvc-btn-outline mvc-btn-sm">Cancel</button>
+			<button type="button" id="tg-confirm-ok" class="mvc-btn mvc-btn-primary mvc-btn-sm">Confirm</button>
+		</div>
+	</div>
+</div>
+
+<script>
+(function () {
+	if (window.__tgConfirmInit) return;
+	window.__tgConfirmInit = true;
+
+	let pendingAction = null;
+	const overlay = document.getElementById('tg-ui-confirm');
+	const card = document.getElementById('tg-ui-confirm-card');
+	const titleEl = document.getElementById('tg-confirm-title');
+	const msgEl = document.getElementById('tg-confirm-msg');
+	const cancelBtn = document.getElementById('tg-confirm-cancel');
+	const okBtn = document.getElementById('tg-confirm-ok');
+
+	function openModal(opts) {
+		titleEl.textContent = opts.title || 'Confirm Action';
+		msgEl.textContent = opts.message || 'Are you sure?';
+		okBtn.textContent = opts.okText || 'Confirm';
+		pendingAction = opts.onConfirm || null;
+		overlay.hidden = false;
+		overlay.style.display = 'flex';
+		requestAnimationFrame(function () {
+			card.style.transform = 'scale(1)';
+			card.style.opacity = '1';
+		});
+		okBtn.focus();
+	}
+
+	function closeModal() {
+		card.style.transform = 'scale(0.95)';
+		card.style.opacity = '0';
+		setTimeout(function () {
+			overlay.style.display = 'none';
+			overlay.hidden = true;
+			pendingAction = null;
+		}, 160);
+	}
+
+	window.TastyGoConfirm = openModal;
+
+	cancelBtn.addEventListener('click', closeModal);
+	overlay.addEventListener('click', function (e) {
+		if (e.target === overlay) closeModal();
+	});
+	document.addEventListener('keydown', function (e) {
+		if (e.key === 'Escape' && overlay.style.display === 'flex') closeModal();
+	});
+	okBtn.addEventListener('click', function () {
+		const fn = pendingAction;
+		closeModal();
+		if (typeof fn === 'function') fn();
+	});
+
+	document.addEventListener('click', function (e) {
+		const logoutLink = e.target.closest('.js-confirm-logout');
+		if (logoutLink) {
+			e.preventDefault();
+			const href = logoutLink.getAttribute('href') || 'logout';
+			openModal({
+				title: 'Log out of TastyGo?',
+				message: 'Are you sure want to log out of your current session?',
+				okText: 'Yes, Log Out',
+				onConfirm: function () {
+					window.location.href = href;
+				}
+			});
+		}
+	});
+})();
+</script>

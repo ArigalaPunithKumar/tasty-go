@@ -1,0 +1,27 @@
+# Eclipse workspace & Tomcat server runtime
+.metadata/
+Servers/
+*.log
+
+# Compiled Java & build artifacts
+build/
+bin/
+out/
+target/
+*.class
+*.war
+*.ear
+
+# Runtime uploads & IDE files
+uploads/
+.settings/
+.idea/
+*.iml
+.vscode/
+.env
+.env.local
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
