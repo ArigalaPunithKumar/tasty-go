@@ -45,6 +45,20 @@ public class OrderDAOImpl implements OrderDAO {
 			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, u.full_name AS customer_name, u.phone AS customer_phone "
 			+ "FROM FOOD_ORDER o LEFT JOIN RESTAURANT r ON o.restaurant_id = r.restaurant_id "
 			+ "LEFT JOIN USER_ACCOUNT u ON o.customer_id = u.user_id ORDER BY o.order_date DESC, o.order_id DESC";
+	private static final String SELECT_ORDERS_VISIBLE_TO_AGENT_QUERY =
+			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, u.full_name AS customer_name, u.phone AS customer_phone "
+			+ "FROM FOOD_ORDER o LEFT JOIN RESTAURANT r ON o.restaurant_id = r.restaurant_id "
+			+ "LEFT JOIN USER_ACCOUNT u ON o.customer_id = u.user_id "
+			+ "WHERE o.delivery_agent_id IS NULL OR o.delivery_agent_id = ? "
+			+ "ORDER BY o.order_date DESC, o.order_id DESC";
+	private static final String SELECT_CLAIMED_BY_OTHER_IDS_QUERY =
+			"SELECT order_id FROM FOOD_ORDER WHERE delivery_agent_id IS NOT NULL AND delivery_agent_id <> ?";
+	private static final String CLAIM_ORDER_FOR_AGENT_QUERY =
+			"UPDATE FOOD_ORDER SET delivery_agent_id = ? "
+			+ "WHERE order_id = ? AND delivery_agent_id IS NULL AND status NOT IN ('DELIVERED', 'CANCELLED', 'REFUNDED')";
+	private static final String UPDATE_ORDER_STATUS_FOR_AGENT_QUERY =
+			"UPDATE FOOD_ORDER SET status = ?, delivery_agent_id = COALESCE(delivery_agent_id, ?) "
+			+ "WHERE order_id = ? AND (delivery_agent_id IS NULL OR delivery_agent_id = ?)";
 	private static final String UPDATE_ORDER_STATUS_QUERY =
 			"UPDATE FOOD_ORDER SET status = ? WHERE order_id = ?";
 	private static final String DELETE_ORDER_QUERY =
@@ -291,6 +305,68 @@ public class OrderDAOImpl implements OrderDAO {
 	}
 
 	@Override
+	public List<Order> getOrdersVisibleToDeliveryAgent(int deliveryAgentId) {
+		List<Order> orders = new ArrayList<>();
+		try (Connection con = DBConnection.getConnection();
+			 PreparedStatement pstmt = con.prepareStatement(SELECT_ORDERS_VISIBLE_TO_AGENT_QUERY)) {
+			pstmt.setInt(1, deliveryAgentId);
+			try (ResultSet rs = pstmt.executeQuery()) {
+				while (rs.next()) {
+					orders.add(extractOrderFromResultSet(rs));
+				}
+			}
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+		return orders;
+	}
+
+	@Override
+	public List<Integer> getOrderIdsClaimedByOtherAgent(int deliveryAgentId) {
+		List<Integer> ids = new ArrayList<>();
+		try (Connection con = DBConnection.getConnection();
+			 PreparedStatement pstmt = con.prepareStatement(SELECT_CLAIMED_BY_OTHER_IDS_QUERY)) {
+			pstmt.setInt(1, deliveryAgentId);
+			try (ResultSet rs = pstmt.executeQuery()) {
+				while (rs.next()) {
+					ids.add(rs.getInt("order_id"));
+				}
+			}
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+		return ids;
+	}
+
+	@Override
+	public boolean claimOrderForDelivery(int orderId, int deliveryAgentId) {
+		try (Connection con = DBConnection.getConnection();
+			 PreparedStatement pstmt = con.prepareStatement(CLAIM_ORDER_FOR_AGENT_QUERY)) {
+			pstmt.setInt(1, deliveryAgentId);
+			pstmt.setInt(2, orderId);
+			return pstmt.executeUpdate() > 0;
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+		return false;
+	}
+
+	@Override
+	public boolean updateOrderStatusForDeliveryAgent(int orderId, int deliveryAgentId, String status) {
+		try (Connection con = DBConnection.getConnection();
+			 PreparedStatement pstmt = con.prepareStatement(UPDATE_ORDER_STATUS_FOR_AGENT_QUERY)) {
+			pstmt.setString(1, status);
+			pstmt.setInt(2, deliveryAgentId);
+			pstmt.setInt(3, orderId);
+			pstmt.setInt(4, deliveryAgentId);
+			return pstmt.executeUpdate() > 0;
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+		return false;
+	}
+
+	@Override
 	public void updateOrderStatus(int orderId, String status) {
 		try (Connection con = DBConnection.getConnection();
 			 PreparedStatement pstmt = con.prepareStatement(UPDATE_ORDER_STATUS_QUERY)) {
@@ -317,6 +393,11 @@ public class OrderDAOImpl implements OrderDAO {
 		Order order = new Order();
 		order.setOrderId(rs.getInt("order_id"));
 		order.setCustomerId(rs.getInt("customer_id"));
+		try {
+			Object rawAgent = rs.getObject("delivery_agent_id");
+			order.setDeliveryAgentId(rawAgent != null ? ((Number) rawAgent).intValue() : null);
+		} catch (SQLException ignored) {
+		}
 		order.setRestaurantId(rs.getInt("restaurant_id"));
 		order.setRestaurantName(rs.getString("restaurant_name"));
 		try {

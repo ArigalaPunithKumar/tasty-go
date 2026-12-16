@@ -133,6 +133,7 @@ CREATE TABLE IF NOT EXISTS FAVOURITE_MENU_ITEM (
 CREATE TABLE IF NOT EXISTS FOOD_ORDER (
     order_id BIGINT NOT NULL AUTO_INCREMENT,
     customer_id BIGINT NOT NULL,
+    delivery_agent_id BIGINT NULL,
     restaurant_id BIGINT NOT NULL DEFAULT 1,
     order_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     total_amount DECIMAL(10,2) NOT NULL DEFAULT 0.00,
@@ -142,10 +143,15 @@ CREATE TABLE IF NOT EXISTS FOOD_ORDER (
     cooking_requests VARCHAR(255) NULL,
     PRIMARY KEY (order_id),
     INDEX idx_food_order_customer (customer_id),
+    INDEX idx_food_order_agent (delivery_agent_id),
     CONSTRAINT fk_food_order_customer
         FOREIGN KEY (customer_id) REFERENCES CUSTOMER (customer_id)
         ON UPDATE CASCADE
-        ON DELETE RESTRICT
+        ON DELETE RESTRICT,
+    CONSTRAINT fk_food_order_delivery_agent
+        FOREIGN KEY (delivery_agent_id) REFERENCES USER_ACCOUNT (user_id)
+        ON UPDATE CASCADE
+        ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 -- 10. ORDER_ITEM

@@ -22,6 +22,14 @@ public interface OrderDAO {
 
 	List<Order> getAllOrders();
 
+	List<Order> getOrdersVisibleToDeliveryAgent(int deliveryAgentId);
+
+	List<Integer> getOrderIdsClaimedByOtherAgent(int deliveryAgentId);
+
+	boolean claimOrderForDelivery(int orderId, int deliveryAgentId);
+
+	boolean updateOrderStatusForDeliveryAgent(int orderId, int deliveryAgentId, String status);
+
 	void updateOrderStatus(int orderId, String status);
 
 	void deleteOrder(int orderId);

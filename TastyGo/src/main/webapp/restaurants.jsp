@@ -167,10 +167,10 @@
 		<section class="mvc-panel" style="margin-bottom:22px; background:linear-gradient(125deg, #271F1C 0%, #5B1E14 55%, #D9381E 100%); color:#FAF5F0; border:none;">
 			<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:20px;">
 				<div style="max-width:640px;">
-					<span class="mvc-pill" style="background:rgba(249, 214, 92, 0.22); color:#F9D65C; margin-bottom:10px;">TASTYGO LIVE KITCHEN DISCOVERY</span>
-					<h1 class="mvc-title" style="color:#fff; font-size:2rem; margin-bottom:8px;">Cravings Delivered Hot From Neighbourhood Kitchens</h1>
+					<span class="mvc-pill" style="background:rgba(249, 214, 92, 0.22); color:#F9D65C; margin-bottom:10px;">HOT &amp; FRESH EVERY DAY</span>
+					<h1 class="mvc-title" style="color:#fff; font-size:2rem; margin-bottom:8px;">Delicious Meals, Delivered to Your Doorstep</h1>
 					<p style="margin:0; color:rgba(250,245,240,0.86); line-height:1.55;">
-						Explore <%= restaurants.size() %> verified neighbourhood kitchens with smart filters, live menus, and express checkout.
+						Explore biryanis, artisan pizzas, crispy dosas, and chef specials from top kitchens near you.
 					</p>
 				</div>
 				<div style="display:flex; gap:10px; flex-wrap:wrap;">

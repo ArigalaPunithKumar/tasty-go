@@ -56,7 +56,17 @@ public class OrderHistoryServlet extends HttpServlet {
 		for (Order order : orders) {
 			orderItemsMap.put(order.getOrderId(), orderItemDAO.getOrderItems(order.getOrderId()));
 		}
-		User activeRider = userDAO.getActiveDeliveryAgent();
+		Order primaryActive = null;
+		for (Order o : orders) {
+			String st = o.getStatus() == null ? "" : o.getStatus().toUpperCase();
+			if (!"DELIVERED".equals(st) && !"CANCELLED".equals(st) && !"REFUNDED".equals(st)) {
+				primaryActive = o;
+				break;
+			}
+		}
+		User activeRider = (primaryActive != null && primaryActive.getDeliveryAgentId() != null && primaryActive.getDeliveryAgentId() > 0)
+				? userDAO.getUser(primaryActive.getDeliveryAgentId())
+				: userDAO.getActiveDeliveryAgent();
 
 		req.setAttribute("orders", orders);
 		req.setAttribute("orderItemsMap", orderItemsMap);

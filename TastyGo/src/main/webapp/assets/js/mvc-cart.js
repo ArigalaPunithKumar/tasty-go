@@ -2,7 +2,7 @@
   'use strict';
 
   function ensureToastRoot() {
-    let root = document.getElementById('mvc-toast-root');
+    var root = document.getElementById('mvc-toast-root');
     if (!root) {
       root = document.createElement('div');
       root.id = 'mvc-toast-root';
@@ -14,8 +14,8 @@
 
   function showToast(msg, isError) {
     if (!msg) return;
-    const root = ensureToastRoot();
-    const toast = document.createElement('div');
+    var root = ensureToastRoot();
+    var toast = document.createElement('div');
     toast.textContent = msg;
     toast.style.cssText = [
       'padding:11px 16px',
@@ -31,21 +31,23 @@
     setTimeout(function () {
       toast.style.opacity = '0';
       toast.style.transform = 'translateY(6px)';
-      setTimeout(function () { toast.remove(); }, 220);
+      setTimeout(function () {
+        if (toast.parentNode) toast.parentNode.removeChild(toast);
+      }, 220);
     }, 2200);
   }
 
   function updateHeaderCount(count) {
-    const badge = document.getElementById('mvc-nav-cart-count');
+    var badge = document.getElementById('mvc-nav-cart-count');
     if (badge) {
       badge.textContent = String(count);
       badge.style.display = 'inline-block';
       badge.style.transform = 'scale(1.25)';
       setTimeout(function () { badge.style.transform = 'scale(1)'; }, 180);
     }
-    const bar = document.getElementById('mvc-floating-cart-bar');
-    const barCount = document.getElementById('mvc-bar-count');
-    const barTotal = document.getElementById('mvc-bar-total');
+    var bar = document.getElementById('mvc-floating-cart-bar');
+    var barCount = document.getElementById('mvc-bar-count');
+    var barTotal = document.getElementById('mvc-bar-total');
     if (bar && barCount) {
       bar.hidden = Number(count) <= 0;
       barCount.textContent = count + (Number(count) === 1 ? ' item' : ' items');
@@ -53,18 +55,28 @@
     return barTotal;
   }
 
-  async function postCart(params) {
-    const body = new URLSearchParams(params);
-    body.set('ajax', '1');
-    const res = await fetch('cart', {
+  function serializeParams(params) {
+    var parts = ['ajax=1'];
+    var key;
+    for (key in params) {
+      if (Object.prototype.hasOwnProperty.call(params, key) && params[key] !== undefined && params[key] !== null) {
+        parts.push(encodeURIComponent(key) + '=' + encodeURIComponent(String(params[key])));
+      }
+    }
+    return parts.join('&');
+  }
+
+  function postCart(params) {
+    return fetch('cart', {
       method: 'POST',
       headers: {
         'X-Requested-With': 'fetch',
         'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
       },
-      body: body.toString()
+      body: serializeParams(params)
+    }).then(function (res) {
+      return res.json();
     });
-    return res.json();
   }
 
   function renderStepperHtml(itemId, qty) {
@@ -80,129 +92,130 @@
     return '<button type="button" class="mvc-btn mvc-btn-primary mvc-btn-sm mvc-add-btn" data-item-id="' + itemId + '">Add to Cart</button>';
   }
 
-  document.addEventListener('click', async function (e) {
-    const addBtn = e.target.closest('.mvc-add-btn');
+  function updateBillSummary(data) {
+    var subEl = document.getElementById('cart-bill-subtotal');
+    var gstEl = document.getElementById('cart-bill-gst');
+    var delEl = document.getElementById('cart-bill-delivery');
+    var grandEl = document.getElementById('cart-bill-grand');
+    if (subEl) subEl.innerHTML = '&#8377;' + Number(data.itemSubtotal).toFixed(2);
+    if (gstEl) gstEl.innerHTML = '&#8377;' + Number(data.gst).toFixed(2);
+    if (delEl) delEl.innerHTML = '&#8377;' + Number(data.deliveryFee).toFixed(2);
+    if (grandEl) grandEl.innerHTML = '&#8377;' + Number(data.grandTotal).toFixed(2);
+  }
+
+  document.addEventListener('click', function (e) {
+    var addBtn = e.target.closest ? e.target.closest('.mvc-add-btn') : null;
     if (addBtn) {
       e.preventDefault();
-      const itemId = addBtn.dataset.itemId;
-      const box = addBtn.closest('.mvc-cart-action');
+      var addItemId = addBtn.getAttribute('data-item-id');
+      var box = addBtn.closest('.mvc-cart-action');
       addBtn.disabled = true;
-      try {
-        const data = await postCart({ action: 'add', itemId: itemId, quantity: '1' });
-        if (data.success && box) {
-          box.innerHTML = renderStepperHtml(itemId, data.itemQty);
-          const barTotal = updateHeaderCount(data.cartCount);
-          if (barTotal) barTotal.textContent = Number(data.itemSubtotal).toFixed(2);
-          showToast(data.message);
-        } else {
-          showToast(data.message || 'Unable to add item', true);
-        }
-      } catch (_) {
-        showToast('Network error adding item', true);
-      } finally {
-        addBtn.disabled = false;
-      }
+      postCart({ action: 'add', itemId: addItemId, quantity: '1' })
+        .then(function (data) {
+          addBtn.disabled = false;
+          if (data.success && box) {
+            box.innerHTML = renderStepperHtml(addItemId, data.itemQty);
+            var barTotal = updateHeaderCount(data.cartCount);
+            if (barTotal) barTotal.textContent = Number(data.itemSubtotal).toFixed(2);
+            showToast(data.message);
+          } else {
+            showToast(data.message || 'Unable to add item', true);
+          }
+        })
+        .catch(function () {
+          addBtn.disabled = false;
+          showToast('Network error adding item', true);
+        });
       return;
     }
 
-    const stepBtn = e.target.closest('.mvc-step-dec, .mvc-step-inc');
+    var stepBtn = e.target.closest ? e.target.closest('.mvc-step-dec, .mvc-step-inc') : null;
     if (stepBtn) {
       e.preventDefault();
-      const itemId = stepBtn.dataset.itemId;
-      const nextQty = Number(stepBtn.dataset.nextQty);
-      const menuBox = stepBtn.closest('.mvc-cart-action');
-      const cartRow = stepBtn.closest('tr[data-cart-row]');
+      var stepItemId = stepBtn.getAttribute('data-item-id');
+      var nextQty = Number(stepBtn.getAttribute('data-next-qty'));
+      var menuBox = stepBtn.closest('.mvc-cart-action');
+      var cartRow = stepBtn.closest('tr[data-cart-row]');
       stepBtn.disabled = true;
 
-      try {
-        const data = await postCart({ action: 'update', itemId: itemId, quantity: String(nextQty) });
-        if (data.success) {
-          if (menuBox) {
-            menuBox.innerHTML = renderStepperHtml(itemId, data.itemQty);
-          }
-          if (cartRow) {
-            if (data.itemQty <= 0) {
-              cartRow.remove();
-            } else {
-              const qtyEl = cartRow.querySelector('.mvc-step-qty');
-              const decBtn = cartRow.querySelector('.mvc-step-dec');
-              const incBtn = cartRow.querySelector('.mvc-step-inc');
-              const lineEl = cartRow.querySelector('.mvc-line-total');
-              if (qtyEl) qtyEl.textContent = String(data.itemQty);
-              if (decBtn) decBtn.dataset.nextQty = String(data.itemQty - 1);
-              if (incBtn) incBtn.dataset.nextQty = String(data.itemQty + 1);
-              if (lineEl) lineEl.innerHTML = '&#8377;' + Number(data.lineTotal).toFixed(2);
+      postCart({ action: 'update', itemId: stepItemId, quantity: String(nextQty) })
+        .then(function (data) {
+          stepBtn.disabled = false;
+          if (data.success) {
+            if (menuBox) {
+              menuBox.innerHTML = renderStepperHtml(stepItemId, data.itemQty);
             }
-            const subEl = document.getElementById('cart-bill-subtotal');
-            const gstEl = document.getElementById('cart-bill-gst');
-            const delEl = document.getElementById('cart-bill-delivery');
-            const grandEl = document.getElementById('cart-bill-grand');
-            if (subEl) subEl.innerHTML = '&#8377;' + Number(data.itemSubtotal).toFixed(2);
-            if (gstEl) gstEl.innerHTML = '&#8377;' + Number(data.gst).toFixed(2);
-            if (delEl) delEl.innerHTML = '&#8377;' + Number(data.deliveryFee).toFixed(2);
-            if (grandEl) grandEl.innerHTML = '&#8377;' + Number(data.grandTotal).toFixed(2);
-            if (data.cartCount <= 0) {
-              window.location.reload();
-              return;
+            if (cartRow) {
+              if (data.itemQty <= 0) {
+                if (cartRow.parentNode) cartRow.parentNode.removeChild(cartRow);
+              } else {
+                var qtyEl = cartRow.querySelector('.mvc-step-qty');
+                var decBtn = cartRow.querySelector('.mvc-step-dec');
+                var incBtn = cartRow.querySelector('.mvc-step-inc');
+                var lineEl = cartRow.querySelector('.mvc-line-total');
+                if (qtyEl) qtyEl.textContent = String(data.itemQty);
+                if (decBtn) decBtn.setAttribute('data-next-qty', String(data.itemQty - 1));
+                if (incBtn) incBtn.setAttribute('data-next-qty', String(data.itemQty + 1));
+                if (lineEl) lineEl.innerHTML = '&#8377;' + Number(data.lineTotal).toFixed(2);
+              }
+              updateBillSummary(data);
+              if (data.cartCount <= 0) {
+                window.location.reload();
+                return;
+              }
             }
+            var barTotal = updateHeaderCount(data.cartCount);
+            if (barTotal) barTotal.textContent = Number(data.itemSubtotal).toFixed(2);
           }
-          const barTotal = updateHeaderCount(data.cartCount);
-          if (barTotal) barTotal.textContent = Number(data.itemSubtotal).toFixed(2);
-        }
-      } catch (_) {
-        showToast('Unable to update quantity', true);
-      } finally {
-        stepBtn.disabled = false;
-      }
+        })
+        .catch(function () {
+          stepBtn.disabled = false;
+          showToast('Unable to update quantity', true);
+        });
       return;
     }
 
-    const saveNoteBtn = e.target.closest('.js-save-item-note');
+    var saveNoteBtn = e.target.closest ? e.target.closest('.js-save-item-note') : null;
     if (saveNoteBtn) {
       e.preventDefault();
-      const itemId = saveNoteBtn.dataset.itemId;
-      const row = saveNoteBtn.closest('tr');
-      const input = row ? row.querySelector('.js-item-cook-input') : null;
-      const note = input ? input.value.trim() : '';
+      var noteItemId = saveNoteBtn.getAttribute('data-item-id');
+      var row = saveNoteBtn.closest('tr');
+      var input = row ? row.querySelector('.js-item-cook-input') : null;
+      var note = input ? input.value.trim() : '';
       saveNoteBtn.disabled = true;
-      try {
-        const data = await postCart({ action: 'updateItemNote', itemId: itemId, cookingRequest: note });
-        if (data.success) {
-          showToast('Saved note for item');
-        }
-      } catch (_) {
-        showToast('Could not save item note', true);
-      } finally {
-        saveNoteBtn.disabled = false;
-      }
+      postCart({ action: 'updateItemNote', itemId: noteItemId, cookingRequest: note })
+        .then(function (data) {
+          saveNoteBtn.disabled = false;
+          if (data.success) {
+            showToast('Saved note for item');
+          }
+        })
+        .catch(function () {
+          saveNoteBtn.disabled = false;
+          showToast('Could not save item note', true);
+        });
       return;
     }
 
-    const removeBtn = e.target.closest('.mvc-remove-btn');
+    var removeBtn = e.target.closest ? e.target.closest('.mvc-remove-btn') : null;
     if (removeBtn) {
       e.preventDefault();
-      const itemId = removeBtn.dataset.itemId;
-      const cartRow = removeBtn.closest('tr[data-cart-row]');
-      try {
-        const data = await postCart({ action: 'remove', itemId: itemId });
-        if (data.success) {
-          if (cartRow) cartRow.remove();
-          updateHeaderCount(data.cartCount);
-          const subEl = document.getElementById('cart-bill-subtotal');
-          const gstEl = document.getElementById('cart-bill-gst');
-          const delEl = document.getElementById('cart-bill-delivery');
-          const grandEl = document.getElementById('cart-bill-grand');
-          if (subEl) subEl.innerHTML = '&#8377;' + Number(data.itemSubtotal).toFixed(2);
-          if (gstEl) gstEl.innerHTML = '&#8377;' + Number(data.gst).toFixed(2);
-          if (delEl) delEl.innerHTML = '&#8377;' + Number(data.deliveryFee).toFixed(2);
-          if (grandEl) grandEl.innerHTML = '&#8377;' + Number(data.grandTotal).toFixed(2);
-          if (data.cartCount <= 0) {
-            window.location.reload();
+      var remItemId = removeBtn.getAttribute('data-item-id');
+      var remRow = removeBtn.closest('tr[data-cart-row]');
+      postCart({ action: 'remove', itemId: remItemId })
+        .then(function (data) {
+          if (data.success) {
+            if (remRow && remRow.parentNode) remRow.parentNode.removeChild(remRow);
+            updateHeaderCount(data.cartCount);
+            updateBillSummary(data);
+            if (data.cartCount <= 0) {
+              window.location.reload();
+            }
           }
-        }
-      } catch (_) {
-        showToast('Unable to remove item', true);
-      }
+        })
+        .catch(function () {
+          showToast('Unable to remove item', true);
+        });
     }
   });
 })();

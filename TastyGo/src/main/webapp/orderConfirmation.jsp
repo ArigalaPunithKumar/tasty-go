@@ -18,8 +18,8 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Order Confirmed — TastyGo</title>
-	<link rel="stylesheet" href="assets/css/tokens.css?v=20261216c">
-	<link rel="stylesheet" href="assets/css/mvc.css?v=20261216c">
+	<link rel="stylesheet" href="assets/css/tokens.css?v=20261216d">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261216d">
 	<style>
 		.oc-stage {
 			position: relative;
@@ -236,18 +236,30 @@
 						<iframe class="tg-osm-frame" title="Live OpenStreetMap Rider Location" width="100%" height="220" style="border:1px solid var(--color-border);border-radius:12px;"></iframe>
 					</div>
 
-					<div style="border-top:1px solid var(--color-border);padding-top:12px;">
-						<div style="font-weight:700;font-size:0.92rem;margin-bottom:8px;">Live Chat with Delivery Partner</div>
-						<div class="tg-chat-messages" style="display:flex;flex-direction:column;gap:8px;max-height:175px;overflow-y:auto;padding:10px;background:var(--color-surface-muted);border-radius:12px;margin-bottom:6px;"></div>
-						<div class="tg-chat-status mvc-meta" style="font-size:0.76rem;color:#D9381E;margin-bottom:6px;"></div>
-						<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-							<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="Please call when you arrive">Please call when you arrive</button>
-							<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="Leave at the security gate">Leave at the security gate</button>
+					<div class="tg-chat-panel" style="border:1px solid var(--color-border);border-radius:14px;padding:14px;background:#fff;">
+						<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--color-border);">
+							<div style="display:flex;align-items:center;gap:6px;">
+								<strong style="font-size:0.92rem;">Live Chat with Delivery Partner</strong>
+								<span class="mvc-pill mvc-badge-success" style="font-size:0.72rem;padding:2px 8px;">Live</span>
+								<span class="mvc-pill mvc-badge-danger tg-chat-unread-badge" hidden style="font-size:0.72rem;padding:2px 8px;">0</span>
+							</div>
+							<div style="display:flex;gap:6px;">
+								<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-chat-min-btn" style="font-size:0.74rem;padding:4px 9px;" aria-expanded="true">Minimize</button>
+								<button type="button" class="mvc-btn mvc-btn-primary mvc-btn-sm tg-chat-max-btn" style="font-size:0.74rem;padding:4px 9px;">Maximize</button>
+							</div>
 						</div>
-						<form class="tg-chat-form" style="display:flex;gap:8px;">
-							<input type="text" class="mvc-input tg-chat-input" placeholder="Message your delivery partner..." maxlength="400" style="flex:1;">
-							<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm">Send</button>
-						</form>
+						<div class="tg-chat-body" style="display:flex;flex-direction:column;margin-top:8px;">
+							<div class="tg-chat-messages" style="display:flex;flex-direction:column;gap:8px;min-height:140px;max-height:190px;overflow-y:auto;padding:10px;background:#FAF6F1;border-radius:12px;margin-bottom:6px;"></div>
+							<div class="tg-chat-status mvc-meta" style="font-size:0.76rem;color:#D9381E;margin-bottom:6px;"></div>
+							<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+								<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="Please call when you arrive">Please call when you arrive</button>
+								<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="Leave at the security gate">Leave at the security gate</button>
+							</div>
+							<form class="tg-chat-form" style="display:flex;gap:8px;">
+								<input type="text" class="mvc-input tg-chat-input" placeholder="Message your delivery partner..." maxlength="400" style="flex:1;">
+								<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm">Send</button>
+							</form>
+						</div>
 					</div>
 				</div>
 			</section>
@@ -259,7 +271,7 @@
 		</div>
 	</main>
 
-	<script defer src="assets/js/mvc-live-tracking.js?v=20261216c"></script>
+	<script defer src="assets/js/mvc-live-tracking.js?v=20261216d"></script>
 	<script src="assets/js/vendor/gsap.min.js"></script>
 	<script>
 	(function () {

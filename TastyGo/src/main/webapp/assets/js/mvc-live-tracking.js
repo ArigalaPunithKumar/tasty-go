@@ -3,7 +3,7 @@
 
   function injectTrackingStyles() {
     if (document.getElementById('tg-live-tracking-styles')) return;
-    const style = document.createElement('style');
+    var style = document.createElement('style');
     style.id = 'tg-live-tracking-styles';
     style.textContent = [
       '.tg-live-tracking-widget.is-minimized .tg-live-tracking-body { display: none !important; }',
@@ -16,6 +16,16 @@
       '}',
       '.tg-live-tracking-widget.is-maximized .tg-osm-frame { height: 340px !important; }',
       '.tg-live-tracking-widget.is-maximized .tg-chat-messages { max-height: 360px !important; }',
+      '.tg-chat-panel.is-chat-minimized .tg-chat-body { display: none !important; }',
+      '.tg-chat-panel.is-chat-maximized {',
+      '  position: fixed !important; inset: 0 !important; margin: auto !important;',
+      '  width: min(680px, calc(100vw - 28px)) !important; height: min(84vh, 660px) !important;',
+      '  z-index: 1260 !important; background: #fff !important; border-radius: 22px !important;',
+      '  padding: 20px !important; box-shadow: 0 28px 72px rgba(17, 13, 28, 0.38) !important;',
+      '  display: flex !important; flex-direction: column !important;',
+      '}',
+      '.tg-chat-panel.is-chat-maximized .tg-chat-body { flex: 1 !important; min-height: 0 !important; }',
+      '.tg-chat-panel.is-chat-maximized .tg-chat-messages { flex: 1 !important; max-height: none !important; min-height: 0 !important; }',
       '.tg-track-backdrop { position: fixed; inset: 0; background: rgba(18, 14, 24, 0.62); z-index: 1190; backdrop-filter: blur(3px); }',
       '.tg-step-bar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; margin-bottom: 12px; }',
       '@media (max-width: 720px) { .tg-step-bar { grid-template-columns: repeat(3, minmax(0, 1fr)); } }',
@@ -28,11 +38,11 @@
     document.head.appendChild(style);
   }
 
-  const STAGES = ['PLACED', 'ACCEPTED', 'PREPARING', 'READY', 'PICKED_UP', 'ON_THE_WAY', 'DELIVERED'];
+  var STAGES = ['PLACED', 'ACCEPTED', 'PREPARING', 'READY', 'PICKED_UP', 'ON_THE_WAY', 'DELIVERED'];
 
   function statusToProgress(status, data) {
-    const s = (status || 'PLACED').toUpperCase();
-    let base = 0.05;
+    var s = (status || 'PLACED').toUpperCase();
+    var base = 0.05;
     if (s === 'DELIVERED') return 1.0;
     if (s === 'ON_THE_WAY') base = 0.72;
     else if (s === 'PICKED_UP') base = 0.50;
@@ -41,15 +51,15 @@
     else if (s === 'ACCEPTED') base = 0.14;
 
     if ((s === 'PICKED_UP' || s === 'ON_THE_WAY') && data && typeof data.distanceKm === 'number') {
-      const gpsProgress = Math.max(0.50, Math.min(0.96, 0.96 - (data.distanceKm / 8.0) * 0.44));
+      var gpsProgress = Math.max(0.50, Math.min(0.96, 0.96 - (data.distanceKm / 8.0) * 0.44));
       return Math.max(base, gpsProgress);
     }
     return base;
   }
 
   function statusHeadline(status, orderId, data) {
-    const s = (status || 'PLACED').toUpperCase();
-    const prefix = 'Order #' + orderId + ' \u2022 ';
+    var s = (status || 'PLACED').toUpperCase();
+    var prefix = 'Order #' + orderId + ' \u2022 ';
     if (s === 'DELIVERED') return prefix + 'Delivered to your doorstep';
     if (s === 'ON_THE_WAY') {
       if (data && typeof data.etaMinutes === 'number') {
@@ -64,17 +74,16 @@
     return prefix + 'Order confirmed, awaiting kitchen';
   }
 
-  // Quadratic Bezier point & tangent angle along route: Pickup(95,178) -> Control(320,52) -> Dropoff(545,175)
   function routePoint(t) {
-    const p0 = { x: 95, y: 178 };
-    const p1 = { x: 320, y: 52 };
-    const p2 = { x: 545, y: 175 };
-    const mt = 1 - t;
-    const x = mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x;
-    const y = mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y;
-    const dx = 2 * mt * (p1.x - p0.x) + 2 * t * (p2.x - p1.x);
-    const dy = 2 * mt * (p1.y - p0.y) + 2 * t * (p2.y - p1.y);
-    const deg = Math.atan2(dy, dx) * (180 / Math.PI);
+    var p0 = { x: 95, y: 178 };
+    var p1 = { x: 320, y: 52 };
+    var p2 = { x: 545, y: 175 };
+    var mt = 1 - t;
+    var x = mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x;
+    var y = mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y;
+    var dx = 2 * mt * (p1.x - p0.x) + 2 * t * (p2.x - p1.x);
+    var dy = 2 * mt * (p1.y - p0.y) + 2 * t * (p2.y - p1.y);
+    var deg = Math.atan2(dy, dx) * (180 / Math.PI);
     return { x: x, y: y, deg: Math.max(-18, Math.min(18, deg)) };
   }
 
@@ -86,7 +95,7 @@
   }
 
   function getBackdrop() {
-    let bd = document.getElementById('tg-track-backdrop');
+    var bd = document.getElementById('tg-track-backdrop');
     if (!bd) {
       bd = document.createElement('div');
       bd.id = 'tg-track-backdrop';
@@ -98,39 +107,50 @@
   }
 
   function initWidget(root) {
-    let orderId = root.dataset.orderId;
+    var orderId = root.getAttribute('data-order-id');
     if (!orderId) return;
 
-    const isChatOnly = root.dataset.chatOnly === 'true';
-    const statusBadge = root.querySelector('.tg-track-status-badge');
-    const headlineEl = root.querySelector('.tg-track-headline');
-    const pickupTextEl = root.querySelector('.tg-track-pickup-text');
-    const dropoffTextEl = root.querySelector('.tg-track-dropoff-text');
-    const riderNameEl = root.querySelector('.tg-track-rider-name');
-    const riderOriginEl = root.querySelector('.tg-track-rider-origin');
-    const gpsPillEl = root.querySelector('.tg-track-gps-pill');
-    const syncTimeEl = root.querySelector('.tg-track-sync-time');
-    const bikeGroup = root.querySelector('.tg-bike-marker');
-    const activeRoutePath = root.querySelector('.tg-route-active');
-    const osmToggleBtn = root.querySelector('.tg-osm-toggle');
-    const osmFrameWrap = root.querySelector('.tg-osm-frame-wrap');
-    const osmFrame = root.querySelector('.tg-osm-frame');
-    const minBtn = root.querySelector('.tg-track-min-btn');
-    const maxBtn = root.querySelector('.tg-track-max-btn');
-    const unreadBadge = root.querySelector('.tg-chat-unread-badge');
-    const stepPills = root.querySelectorAll('.tg-step-pill');
+    var isChatOnly = root.getAttribute('data-chat-only') === 'true';
+    var statusBadge = root.querySelector('.tg-track-status-badge');
+    var headlineEl = root.querySelector('.tg-track-headline');
+    var pickupTextEl = root.querySelector('.tg-track-pickup-text');
+    var dropoffTextEl = root.querySelector('.tg-track-dropoff-text');
+    var riderNameEl = root.querySelector('.tg-track-rider-name');
+    var riderOriginEl = root.querySelector('.tg-track-rider-origin');
+    var gpsPillEl = root.querySelector('.tg-track-gps-pill');
+    var syncTimeEl = root.querySelector('.tg-track-sync-time');
+    var bikeGroup = root.querySelector('.tg-bike-marker');
+    var activeRoutePath = root.querySelector('.tg-route-active');
+    var osmToggleBtn = root.querySelector('.tg-osm-toggle');
+    var osmFrameWrap = root.querySelector('.tg-osm-frame-wrap');
+    var osmFrame = root.querySelector('.tg-osm-frame');
+    var minBtn = root.querySelector('.tg-track-min-btn');
+    var maxBtn = root.querySelector('.tg-track-max-btn');
+    var unreadBadges = root.querySelectorAll('.tg-chat-unread-badge');
+    var stepPills = root.querySelectorAll('.tg-step-pill');
 
-    const chatBox = root.querySelector('.tg-chat-messages');
-    const chatForm = root.querySelector('.tg-chat-form');
-    const chatInput = root.querySelector('.tg-chat-input');
-    const chatStatusEl = root.querySelector('.tg-chat-status');
+    var chatPanel = root.classList.contains('tg-chat-panel') ? root : root.querySelector('.tg-chat-panel');
+    var chatMinBtn = root.querySelector('.tg-chat-min-btn');
+    var chatMaxBtn = root.querySelector('.tg-chat-max-btn');
+    var chatBox = root.querySelector('.tg-chat-messages');
+    var chatForm = root.querySelector('.tg-chat-form');
+    var chatInput = root.querySelector('.tg-chat-input');
+    var chatStatusEl = root.querySelector('.tg-chat-status');
 
-    let latestTrackData = null;
-    let lastRenderedMsgKey = '';
-    let seenLastMsgId = 0;
-    let unreadCount = 0;
-    let chatPolling = false;
-    let trackPolling = false;
+    var latestTrackData = null;
+    var lastRenderedMsgKey = '';
+    var seenLastMsgId = 0;
+    var unreadCount = 0;
+    var chatPolling = false;
+    var trackPolling = false;
+
+    function resetUnreadBadges() {
+      unreadCount = 0;
+      Array.prototype.forEach.call(unreadBadges, function (b) {
+        b.hidden = true;
+        b.textContent = '0';
+      });
+    }
 
     function updateMinimizeState(minimized) {
       root.classList.toggle('is-minimized', minimized);
@@ -142,11 +162,7 @@
         minBtn.setAttribute('aria-expanded', String(!minimized));
       }
       if (!minimized) {
-        unreadCount = 0;
-        if (unreadBadge) {
-          unreadBadge.hidden = true;
-          unreadBadge.textContent = '0';
-        }
+        resetUnreadBadges();
         if (chatBox) {
           chatBox.scrollTop = chatBox.scrollHeight;
         }
@@ -154,21 +170,19 @@
     }
 
     function updateMaximizeState(maximized) {
-      const backdrop = getBackdrop();
+      var backdrop = getBackdrop();
       if (maximized && root.classList.contains('is-minimized')) {
         updateMinimizeState(false);
       }
       root.classList.toggle('is-maximized', maximized);
-      backdrop.hidden = !maximized;
+      backdrop.hidden = !maximized && !(chatPanel && chatPanel.classList.contains('is-chat-maximized'));
       if (maxBtn) {
         maxBtn.textContent = maximized ? 'Restore Size' : 'Maximize';
       }
-      if (maximized) {
-        if (osmFrameWrap && osmFrameWrap.hidden && osmToggleBtn) {
-          osmFrameWrap.hidden = false;
-          osmToggleBtn.textContent = 'Hide Live Street Map';
-          if (latestTrackData) updateRouteVisual(latestTrackData);
-        }
+      if (maximized && osmFrameWrap && osmFrameWrap.hidden && osmToggleBtn) {
+        osmFrameWrap.hidden = false;
+        osmToggleBtn.textContent = 'Hide Live Street Map';
+        if (latestTrackData) updateRouteVisual(latestTrackData);
       }
     }
 
@@ -193,12 +207,67 @@
       });
     }
 
+    function updateChatMinimizeState(minimized) {
+      if (!chatPanel) return;
+      chatPanel.classList.toggle('is-chat-minimized', minimized);
+      if (minimized && chatPanel.classList.contains('is-chat-maximized')) {
+        updateChatMaximizeState(false);
+      }
+      if (chatMinBtn) {
+        chatMinBtn.textContent = minimized ? 'Expand' : 'Minimize';
+        chatMinBtn.setAttribute('aria-expanded', String(!minimized));
+      }
+      if (!minimized) {
+        resetUnreadBadges();
+        if (chatBox) {
+          chatBox.scrollTop = chatBox.scrollHeight;
+        }
+      }
+    }
+
+    function updateChatMaximizeState(maximized) {
+      if (!chatPanel) return;
+      var backdrop = getBackdrop();
+      if (maximized && chatPanel.classList.contains('is-chat-minimized')) {
+        updateChatMinimizeState(false);
+      }
+      chatPanel.classList.toggle('is-chat-maximized', maximized);
+      backdrop.hidden = !maximized && !root.classList.contains('is-maximized');
+      if (chatMaxBtn) {
+        chatMaxBtn.textContent = maximized ? 'Restore' : 'Maximize';
+      }
+      if (maximized && chatBox) {
+        chatBox.scrollTop = chatBox.scrollHeight;
+      }
+    }
+
+    if (chatMinBtn) {
+      chatMinBtn.addEventListener('click', function () {
+        updateChatMinimizeState(!chatPanel.classList.contains('is-chat-minimized'));
+      });
+    }
+    if (chatMaxBtn) {
+      chatMaxBtn.addEventListener('click', function () {
+        updateChatMaximizeState(!chatPanel.classList.contains('is-chat-maximized'));
+      });
+      getBackdrop().addEventListener('click', function () {
+        if (chatPanel && chatPanel.classList.contains('is-chat-maximized')) {
+          updateChatMaximizeState(false);
+        }
+      });
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && chatPanel && chatPanel.classList.contains('is-chat-maximized')) {
+          updateChatMaximizeState(false);
+        }
+      });
+    }
+
     function updateStepPills(status) {
       if (!stepPills || !stepPills.length) return;
-      const normalized = (status || 'PLACED').toUpperCase();
-      const idx = STAGES.indexOf(normalized);
-      stepPills.forEach(function (pill) {
-        const sIdx = STAGES.indexOf((pill.dataset.step || '').toUpperCase());
+      var normalized = (status || 'PLACED').toUpperCase();
+      var idx = STAGES.indexOf(normalized);
+      Array.prototype.forEach.call(stepPills, function (pill) {
+        var sIdx = STAGES.indexOf((pill.getAttribute('data-step') || '').toUpperCase());
         pill.classList.remove('is-done', 'is-current');
         if (sIdx >= 0 && idx >= 0) {
           if (sIdx < idx || normalized === 'DELIVERED') {
@@ -212,8 +281,8 @@
 
     function updateRouteVisual(data) {
       latestTrackData = data;
-      const pct = statusToProgress(data.status, data);
-      const pt = routePoint(pct);
+      var pct = statusToProgress(data.status, data);
+      var pt = routePoint(pct);
 
       if (statusBadge) statusBadge.textContent = data.status || 'PLACED';
       if (headlineEl) headlineEl.textContent = statusHeadline(data.status, orderId, data);
@@ -238,7 +307,7 @@
       }
       if (gpsPillEl) {
         if (data.hasGps) {
-          const distLabel = typeof data.distanceKm === 'number'
+          var distLabel = typeof data.distanceKm === 'number'
             ? (' \u2022 ' + Number(data.distanceKm).toFixed(2) + ' km away (~' + data.etaMinutes + ' min)')
             : '';
           gpsPillEl.textContent = 'GPS: ' + Number(data.lat).toFixed(4) + ', ' + Number(data.lng).toFixed(4) + distLabel;
@@ -256,51 +325,51 @@
         bikeGroup.setAttribute('transform', 'translate(' + (pt.x - 20).toFixed(1) + ',' + (pt.y - 22).toFixed(1) + ') rotate(' + pt.deg.toFixed(1) + ' 20 22)');
       }
       if (activeRoutePath) {
-        const totalLen = 520;
-        const dashOffset = Math.max(0, totalLen * (1 - pct));
+        var totalLen = 520;
+        var dashOffset = Math.max(0, totalLen * (1 - pct));
         activeRoutePath.style.strokeDasharray = String(totalLen);
         activeRoutePath.style.strokeDashoffset = String(dashOffset);
       }
 
       if (osmFrame && data.hasGps && osmFrameWrap && !osmFrameWrap.hidden) {
-        const lat = Number(data.lat);
-        const lng = Number(data.lng);
-        const bbox = (lng - 0.012) + ',' + (lat - 0.012) + ',' + (lng + 0.012) + ',' + (lat + 0.012);
-        const nextSrc = 'https://www.openstreetmap.org/export/embed.html?bbox=' + encodeURIComponent(bbox) +
+        var lat = Number(data.lat);
+        var lng = Number(data.lng);
+        var bbox = (lng - 0.012) + ',' + (lat - 0.012) + ',' + (lng + 0.012) + ',' + (lat + 0.012);
+        var nextSrc = 'https://www.openstreetmap.org/export/embed.html?bbox=' + encodeURIComponent(bbox) +
           '&layer=mapnik&marker=' + encodeURIComponent(lat + ',' + lng);
-        if (osmFrame.dataset.lastSrc !== nextSrc) {
-          osmFrame.dataset.lastSrc = nextSrc;
+        if (osmFrame.getAttribute('data-last-src') !== nextSrc) {
+          osmFrame.setAttribute('data-last-src', nextSrc);
           osmFrame.src = nextSrc;
         }
       }
     }
 
-    async function pollTrack() {
+    function pollTrack() {
       if (isChatOnly || trackPolling) return;
       trackPolling = true;
-      try {
-        const res = await fetch('track-order?orderId=' + encodeURIComponent(orderId) + '&_t=' + Date.now(), {
-          cache: 'no-store',
-          credentials: 'same-origin'
-        });
+      fetch('track-order?orderId=' + encodeURIComponent(orderId) + '&_t=' + Date.now(), {
+        cache: 'no-store',
+        credentials: 'same-origin'
+      }).then(function (res) {
         if (res.status === 401 || res.status === 403 || res.status === 404) {
           if (syncTimeEl) syncTimeEl.textContent = 'Session switched — please sign in as Customer';
-          return;
+          return null;
         }
-        if (!res.ok) return;
-        const data = await res.json();
-        if (String(data.orderId) !== String(orderId)) return;
-        updateRouteVisual(data);
-      } catch (_) {
-      } finally {
+        if (!res.ok) return null;
+        return res.json();
+      }).then(function (data) {
         trackPolling = false;
-      }
+        if (!data || String(data.orderId) !== String(orderId)) return;
+        updateRouteVisual(data);
+      }).catch(function () {
+        trackPolling = false;
+      });
     }
 
     function renderMessages(messages) {
       if (!chatBox) return;
       if (!messages || !messages.length) {
-        const emptyKey = orderId + ':empty';
+        var emptyKey = orderId + ':empty';
         if (lastRenderedMsgKey !== emptyKey) {
           lastRenderedMsgKey = emptyKey;
           chatBox.innerHTML = '<div class="mvc-meta" style="text-align:center;padding:18px 8px;">No messages yet. Start a live chat for Order #' + escapeHtml(orderId) + '.</div>';
@@ -308,29 +377,31 @@
         return;
       }
 
-      const lastMsg = messages[messages.length - 1];
-      const nextKey = orderId + ':' + messages.length + ':' + lastMsg.messageId;
+      var lastMsg = messages[messages.length - 1];
+      var nextKey = orderId + ':' + messages.length + ':' + lastMsg.messageId;
       if (lastRenderedMsgKey === nextKey) return;
 
-      if (seenLastMsgId > 0 && lastMsg.messageId > seenLastMsgId && !lastMsg.isMine && root.classList.contains('is-minimized')) {
+      var isCollapsed = root.classList.contains('is-minimized') || (chatPanel && chatPanel.classList.contains('is-chat-minimized'));
+      if (seenLastMsgId > 0 && lastMsg.messageId > seenLastMsgId && !lastMsg.isMine && isCollapsed) {
         unreadCount += 1;
-        if (unreadBadge) {
-          unreadBadge.textContent = String(unreadCount);
-          unreadBadge.hidden = false;
-        }
+        Array.prototype.forEach.call(unreadBadges, function (b) {
+          b.textContent = String(unreadCount);
+          b.hidden = false;
+        });
       }
       seenLastMsgId = lastMsg.messageId;
       lastRenderedMsgKey = nextKey;
 
       chatBox.innerHTML = messages.map(function (m) {
-        const align = m.isMine ? 'flex-end' : 'flex-start';
-        const bg = m.isMine ? '#D9381E' : '#F5EFE8';
-        const fg = m.isMine ? '#FFFFFF' : '#231A16';
-        const roleLabel = m.senderRole === 'DeliveryAgent' ? 'Delivery Partner' : 'Customer';
-        const timeStr = m.createdAt ? String(m.createdAt).slice(11, 16) : '';
+        var align = m.isMine ? 'flex-end' : 'flex-start';
+        var bg = m.isMine ? '#D9381E' : '#FFFFFF';
+        var fg = m.isMine ? '#FFFFFF' : '#231A16';
+        var border = m.isMine ? 'none' : '1px solid #E5D9CD';
+        var roleLabel = m.senderRole === 'DeliveryAgent' ? 'Delivery Partner' : 'Customer';
+        var timeStr = m.createdAt ? String(m.createdAt).slice(11, 16) : '';
         return (
           '<div style="display:flex;flex-direction:column;align-items:' + align + ';">' +
-            '<div style="max-width:85%;padding:8px 12px;border-radius:12px;background:' + bg + ';color:' + fg + ';font-size:0.86rem;">' +
+            '<div style="max-width:85%;padding:8px 12px;border-radius:12px;background:' + bg + ';color:' + fg + ';border:' + border + ';font-size:0.86rem;">' +
               '<div style="font-size:0.71rem;font-weight:700;opacity:0.82;margin-bottom:2px;">' +
                 escapeHtml(m.senderName) + ' \u2022 ' + roleLabel + (timeStr ? ' \u2022 ' + timeStr : '') +
               '</div>' +
@@ -343,58 +414,58 @@
       if (chatStatusEl) chatStatusEl.textContent = '';
     }
 
-    async function pollChat() {
+    function pollChat() {
       if (!chatBox || chatPolling) return;
       chatPolling = true;
-      try {
-        const res = await fetch('delivery-chat?orderId=' + encodeURIComponent(orderId) + '&_t=' + Date.now(), {
-          cache: 'no-store',
-          credentials: 'same-origin'
-        });
+      fetch('delivery-chat?orderId=' + encodeURIComponent(orderId) + '&_t=' + Date.now(), {
+        cache: 'no-store',
+        credentials: 'same-origin'
+      }).then(function (res) {
         if (res.status === 401 || res.status === 403) {
           if (chatStatusEl) {
             chatStatusEl.textContent = 'Sign-in changed in another tab — use an Incognito/separate window to keep both Customer and Delivery Partner signed in together.';
           }
-          return;
+          return null;
         }
-        if (!res.ok) return;
-        const data = await res.json();
-        if (String(data.orderId) !== String(orderId)) return;
-        renderMessages(data.messages || []);
-      } catch (_) {
-      } finally {
+        if (!res.ok) return null;
+        return res.json();
+      }).then(function (data) {
         chatPolling = false;
-      }
+        if (!data || String(data.orderId) !== String(orderId)) return;
+        renderMessages(data.messages || []);
+      }).catch(function () {
+        chatPolling = false;
+      });
     }
 
-    async function sendChatMessage(msg) {
-      const text = (msg || '').trim();
+    function sendChatMessage(msg) {
+      var text = (msg || '').trim();
       if (!text) return;
       if (chatInput) chatInput.value = '';
-      try {
-        const body = new URLSearchParams({ orderId: orderId, message: text, ajax: '1' });
-        const res = await fetch('delivery-chat?_t=' + Date.now(), {
-          method: 'POST',
-          cache: 'no-store',
-          credentials: 'same-origin',
-          headers: {
-            'X-Requested-With': 'fetch',
-            'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
-          },
-          body: body.toString()
-        });
+      var bodyStr = 'orderId=' + encodeURIComponent(orderId) + '&message=' + encodeURIComponent(text) + '&ajax=1';
+      fetch('delivery-chat?_t=' + Date.now(), {
+        method: 'POST',
+        cache: 'no-store',
+        credentials: 'same-origin',
+        headers: {
+          'X-Requested-With': 'fetch',
+          'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+        },
+        body: bodyStr
+      }).then(function (res) {
         if (res.status === 401 || res.status === 403) {
           if (chatStatusEl) chatStatusEl.textContent = 'Unable to send: account session changed or expired. Refresh and sign in again.';
-          return;
+          return null;
         }
-        if (res.ok) {
-          const data = await res.json();
-          lastRenderedMsgKey = '';
-          renderMessages(data.messages || []);
-        }
-      } catch (_) {
+        if (!res.ok) return null;
+        return res.json();
+      }).then(function (data) {
+        if (!data) return;
+        lastRenderedMsgKey = '';
+        renderMessages(data.messages || []);
+      }).catch(function () {
         if (chatStatusEl) chatStatusEl.textContent = 'Connection issue while sending message.';
-      }
+      });
     }
 
     if (chatForm && chatInput) {
@@ -404,9 +475,9 @@
       });
     }
 
-    root.querySelectorAll('.tg-chat-quick').forEach(function (btn) {
+    Array.prototype.forEach.call(root.querySelectorAll('.tg-chat-quick'), function (btn) {
       btn.addEventListener('click', function () {
-        sendChatMessage(btn.dataset.msg || btn.textContent);
+        sendChatMessage(btn.getAttribute('data-msg') || btn.textContent);
       });
     });
 
@@ -420,20 +491,18 @@
       });
     }
 
-    // Multi-order switching inside top widget (for Customers with multiple active orders)
     function switchToOrder(nextOrderId) {
       if (!nextOrderId || String(nextOrderId) === String(orderId)) {
         updateMinimizeState(false);
         return;
       }
       orderId = String(nextOrderId);
-      root.dataset.orderId = orderId;
+      root.setAttribute('data-order-id', orderId);
       lastRenderedMsgKey = '';
       seenLastMsgId = 0;
-      unreadCount = 0;
-      if (unreadBadge) unreadBadge.hidden = true;
-      document.querySelectorAll('.tg-track-order-switch').forEach(function (btn) {
-        const active = btn.dataset.orderId === orderId;
+      resetUnreadBadges();
+      Array.prototype.forEach.call(document.querySelectorAll('.tg-track-order-switch'), function (btn) {
+        var active = btn.getAttribute('data-order-id') === orderId;
         btn.classList.toggle('mvc-btn-primary', active);
         btn.classList.toggle('mvc-btn-outline', !active);
       });
@@ -442,15 +511,15 @@
       pollChat();
     }
 
-    document.querySelectorAll('.tg-track-order-switch').forEach(function (btn) {
+    Array.prototype.forEach.call(document.querySelectorAll('.tg-track-order-switch'), function (btn) {
       btn.addEventListener('click', function () {
-        switchToOrder(btn.dataset.orderId);
+        switchToOrder(btn.getAttribute('data-order-id'));
       });
     });
 
-    document.querySelectorAll('.tg-focus-order-btn').forEach(function (btn) {
+    Array.prototype.forEach.call(document.querySelectorAll('.tg-focus-order-btn'), function (btn) {
       btn.addEventListener('click', function () {
-        switchToOrder(btn.dataset.orderId);
+        switchToOrder(btn.getAttribute('data-order-id'));
         root.scrollIntoView({ behavior: 'smooth', block: 'start' });
       });
     });
@@ -465,6 +534,6 @@
 
   document.addEventListener('DOMContentLoaded', function () {
     injectTrackingStyles();
-    document.querySelectorAll('.tg-live-tracking-widget').forEach(initWidget);
+    Array.prototype.forEach.call(document.querySelectorAll('.tg-live-tracking-widget'), initWidget);
   });
 })();

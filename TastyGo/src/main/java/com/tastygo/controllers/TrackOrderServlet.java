@@ -63,7 +63,9 @@ public class TrackOrderServlet extends HttpServlet {
 			return;
 		}
 
-		User rider = userDAO.getActiveDeliveryAgent();
+		User rider = (order.getDeliveryAgentId() != null && order.getDeliveryAgentId() > 0)
+				? userDAO.getUser(order.getDeliveryAgentId())
+				: userDAO.getActiveDeliveryAgent();
 		resp.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
 		resp.setHeader("Pragma", "no-cache");
 		resp.setContentType("application/json");

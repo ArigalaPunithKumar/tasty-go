@@ -89,8 +89,11 @@ public class DeliveryChatServlet extends HttpServlet {
 			return false;
 		}
 		String role = user.getRole() == null ? "" : user.getRole();
-		if ("DeliveryAgent".equalsIgnoreCase(role) || "Admin".equalsIgnoreCase(role)) {
+		if ("Admin".equalsIgnoreCase(role)) {
 			return true;
+		}
+		if ("DeliveryAgent".equalsIgnoreCase(role)) {
+			return order.getDeliveryAgentId() == null || order.getDeliveryAgentId().intValue() == user.getUserId();
 		}
 		return order.getCustomerId() == user.getUserId();
 	}

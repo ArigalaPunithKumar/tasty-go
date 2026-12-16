@@ -45,7 +45,7 @@
 	<link rel="stylesheet" href="assets/css/base.css">
 	<link rel="stylesheet" href="assets/css/components.css">
 	<link rel="stylesheet" href="assets/css/dashboards.css">
-	<link rel="stylesheet" href="assets/css/mvc.css?v=20261216c">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261216d">
 </head>
 <body class="mvc-body">
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>
@@ -145,6 +145,20 @@
 						You are currently <strong>Offline</strong>. Customers see "No delivery partner is available" until a rider toggles <strong>ON</strong>.
 					</div>
 				<% } %>
+				<%
+					String deliveryNotice = (String) request.getAttribute("deliveryNotice");
+					String deliveryError = (String) request.getAttribute("deliveryError");
+					if (deliveryNotice != null) {
+				%>
+					<div class="mvc-panel" style="margin:0 0 12px;padding:12px 16px;border-left:4px solid #168A5B;background:#E9F7F1;color:#116944;font-weight:600;">
+						<%= HtmlUtil.esc(deliveryNotice) %>
+					</div>
+				<% } if (deliveryError != null) { %>
+					<div class="mvc-alert-error" style="margin:0 0 12px;">
+						<%= HtmlUtil.esc(deliveryError) %>
+					</div>
+				<% } %>
+				<div id="delivery-claimed-toast" class="mvc-alert-error" hidden style="margin:0 0 12px;"></div>
 
 				<% if ("active".equals(activeSection) || "available".equals(activeSection)) {
 					List<Order> listToShow = "active".equals(activeSection) ? allActiveOrders : kitchenWaiting;
@@ -175,12 +189,16 @@
 									String custDisplayName = (o.getCustomerName() != null && !o.getCustomerName().trim().isEmpty())
 											? o.getCustomerName()
 											: ("Customer #" + o.getCustomerId());
+									boolean assignedToMe = o.getDeliveryAgentId() != null && o.getDeliveryAgentId().intValue() == rider.getUserId();
 								%>
-									<article class="delivery-job-card">
+									<article class="delivery-job-card" data-delivery-order-card="<%= o.getOrderId() %>">
 										<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
 											<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
 												<strong style="font-size:1.08rem;">Order #<%= o.getOrderId() %></strong>
 												<span class="mvc-pill <%= "READY".equals(st) ? "mvc-badge-success" : "ON_THE_WAY".equals(st) ? "mvc-badge-warn" : "mvc-badge-info" %>"><%= HtmlUtil.esc(st) %></span>
+												<span class="mvc-pill <%= assignedToMe ? "mvc-badge-success" : "mvc-badge-warn" %>">
+													<%= assignedToMe ? "ASSIGNED TO YOU" : "OPEN FOR DELIVERY" %>
+												</span>
 												<span class="mvc-pill <%= isCod ? "mvc-badge-danger" : "mvc-badge-success" %>">
 													<%= isCod ? "COD: Collect Rs." + String.format("%.2f", o.getTotalAmount()) : "PREPAID (" + HtmlUtil.esc(o.getPaymentMode()) + ")" %>
 												</span>
@@ -226,6 +244,14 @@
 										</div>
 
 										<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+											<% if (o.getDeliveryAgentId() == null) { %>
+												<form action="delivery-dashboard" method="post">
+													<input type="hidden" name="action" value="acceptOrder">
+													<input type="hidden" name="orderId" value="<%= o.getOrderId() %>">
+													<input type="hidden" name="section" value="<%= HtmlUtil.esc(activeSection) %>">
+													<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm" style="background:#D9381E;">Accept Delivery</button>
+												</form>
+											<% } %>
 											<% if ("READY".equals(st) || "PLACED".equals(st) || "ACCEPTED".equals(st) || "PREPARING".equals(st)) { %>
 												<form action="delivery-dashboard" method="post">
 													<input type="hidden" name="orderId" value="<%= o.getOrderId() %>">
@@ -252,19 +278,31 @@
 											<% } %>
 										</div>
 
-										<div class="tg-live-tracking-widget" data-order-id="<%= o.getOrderId() %>" data-chat-only="true" style="margin-top:14px;border-top:1px solid var(--color-border);padding-top:12px;">
-											<div style="font-weight:700;font-size:0.9rem;margin-bottom:8px;">Live Chat with Customer (<%= HtmlUtil.esc(custDisplayName) %>)</div>
-											<div class="tg-chat-messages" style="display:flex;flex-direction:column;gap:8px;max-height:175px;overflow-y:auto;padding:10px;background:var(--color-surface-muted);border-radius:12px;margin-bottom:6px;"></div>
-											<div class="tg-chat-status mvc-meta" style="font-size:0.76rem;color:#D9381E;margin-bottom:6px;"></div>
-											<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-												<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="Picked up your order">Picked up your order</button>
-												<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="On the way — 5 mins">On the way — 5 mins</button>
-												<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="Reached your gate">Reached your gate</button>
+										<div class="tg-live-tracking-widget tg-chat-panel" data-order-id="<%= o.getOrderId() %>" data-chat-only="true" style="margin-top:14px;border:1px solid var(--color-border);border-radius:14px;padding:14px;background:#fff;">
+											<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--color-border);">
+												<div style="display:flex;align-items:center;gap:6px;">
+													<strong style="font-size:0.92rem;">Chat with <%= HtmlUtil.esc(custDisplayName) %> (Order #<%= o.getOrderId() %>)</strong>
+													<span class="mvc-pill mvc-badge-success" style="font-size:0.72rem;padding:2px 8px;">Live</span>
+													<span class="mvc-pill mvc-badge-danger tg-chat-unread-badge" hidden style="font-size:0.72rem;padding:2px 8px;">0</span>
+												</div>
+												<div style="display:flex;gap:6px;">
+													<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-chat-min-btn" style="font-size:0.74rem;padding:4px 9px;" aria-expanded="true">Minimize</button>
+													<button type="button" class="mvc-btn mvc-btn-primary mvc-btn-sm tg-chat-max-btn" style="font-size:0.74rem;padding:4px 9px;">Maximize</button>
+												</div>
 											</div>
-											<form class="tg-chat-form" style="display:flex;gap:8px;">
-												<input type="text" class="mvc-input tg-chat-input" placeholder="Message customer..." maxlength="400" style="flex:1;">
-												<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm">Send</button>
-											</form>
+											<div class="tg-chat-body" style="display:flex;flex-direction:column;margin-top:8px;">
+												<div class="tg-chat-messages" style="display:flex;flex-direction:column;gap:8px;min-height:130px;max-height:185px;overflow-y:auto;padding:10px;background:#FAF6F1;border-radius:12px;margin-bottom:6px;"></div>
+												<div class="tg-chat-status mvc-meta" style="font-size:0.76rem;color:#D9381E;margin-bottom:6px;"></div>
+												<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+													<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="Picked up your order">Picked up your order</button>
+													<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="On the way — 5 mins">On the way — 5 mins</button>
+													<button type="button" class="mvc-pill tg-chat-quick" style="cursor:pointer;border:1px solid var(--color-border);background:#fff;" data-msg="Reached your gate">Reached your gate</button>
+												</div>
+												<form class="tg-chat-form" style="display:flex;gap:8px;">
+													<input type="text" class="mvc-input tg-chat-input" placeholder="Message customer..." maxlength="400" style="flex:1;padding:8px 12px;">
+													<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm">Send</button>
+												</form>
+											</div>
 										</div>
 									</article>
 								<% } %>
@@ -390,26 +428,25 @@
 
 	<script>
 	(function () {
-		const shareBtn = document.getElementById('rider-share-gps-btn');
-		const statusEl = document.getElementById('rider-gps-status');
-		const isOnline = <%= riderOnline %>;
+		var shareBtn = document.getElementById('rider-share-gps-btn');
+		var statusEl = document.getElementById('rider-gps-status');
+		var isOnline = <%= riderOnline %>;
 
-		async function pushCoords(lat, lng) {
-			try {
-				const body = new URLSearchParams({ action: 'updateLocation', lat: String(lat), lng: String(lng), ajax: '1' });
-				const res = await fetch('delivery-dashboard', {
-					method: 'POST',
-					headers: {
-						'X-Requested-With': 'fetch',
-						'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
-					},
-					body: body.toString()
-				});
+		function pushCoords(lat, lng) {
+			var bodyStr = 'action=updateLocation&lat=' + encodeURIComponent(String(lat)) + '&lng=' + encodeURIComponent(String(lng)) + '&ajax=1';
+			fetch('delivery-dashboard', {
+				method: 'POST',
+				headers: {
+					'X-Requested-With': 'fetch',
+					'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8'
+				},
+				body: bodyStr
+			}).then(function (res) {
 				if (res.ok && statusEl) {
 					statusEl.textContent = 'Live GPS Shared: ' + Number(lat).toFixed(4) + ', ' + Number(lng).toFixed(4);
 					statusEl.style.color = '#7EE7B8';
 				}
-			} catch (_) {}
+			}).catch(function () {});
 		}
 
 		function requestRiderLocation(manual) {
@@ -443,8 +480,36 @@
 				{ enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
 			);
 		}
+
+		// Auto-remove order cards if and only if accepted by another delivery partner
+		var claimedToast = document.getElementById('delivery-claimed-toast');
+		function pollClaimedByOthers() {
+			var cards = document.querySelectorAll('[data-delivery-order-card]');
+			if (!cards || !cards.length) return;
+			fetch('delivery-dashboard?action=pollVisibleOrderIds&_t=' + Date.now(), {
+				cache: 'no-store',
+				credentials: 'same-origin'
+			}).then(function (res) {
+				return res.ok ? res.json() : null;
+			}).then(function (data) {
+				if (!data || !data.claimedByOtherIds || !data.claimedByOtherIds.length) return;
+				var removedIds = [];
+				Array.prototype.forEach.call(cards, function (card) {
+					var oid = Number(card.getAttribute('data-delivery-order-card'));
+					if (data.claimedByOtherIds.indexOf(oid) !== -1 && card.parentNode) {
+						card.parentNode.removeChild(card);
+						removedIds.push('#' + oid);
+					}
+				});
+				if (removedIds.length && claimedToast) {
+					claimedToast.textContent = 'Order ' + removedIds.join(', ') + ' accepted by another delivery partner and automatically removed.';
+					claimedToast.hidden = false;
+				}
+			}).catch(function () {});
+		}
+		setInterval(pollClaimedByOthers, 2500);
 	})();
 	</script>
-	<script defer src="assets/js/mvc-live-tracking.js?v=20261216c"></script>
+	<script defer src="assets/js/mvc-live-tracking.js?v=20261216d"></script>
 </body>
 </html>

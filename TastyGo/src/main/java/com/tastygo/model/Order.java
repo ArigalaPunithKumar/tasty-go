@@ -12,6 +12,8 @@ public class Order implements Serializable {
 
 	private int orderId;
 	private int customerId;
+	private Integer deliveryAgentId;
+	private String deliveryAgentName;
 	private String customerName;
 	private String customerPhone;
 	private int restaurantId;
@@ -151,6 +153,22 @@ public class Order implements Serializable {
 
 	public void setCookingRequests(String cookingRequests) {
 		this.cookingRequests = cookingRequests;
+	}
+
+	public Integer getDeliveryAgentId() {
+		return deliveryAgentId;
+	}
+
+	public void setDeliveryAgentId(Integer deliveryAgentId) {
+		this.deliveryAgentId = deliveryAgentId;
+	}
+
+	public String getDeliveryAgentName() {
+		return deliveryAgentName;
+	}
+
+	public void setDeliveryAgentName(String deliveryAgentName) {
+		this.deliveryAgentName = deliveryAgentName;
 	}
 
 	@Override

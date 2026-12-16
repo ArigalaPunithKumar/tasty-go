@@ -47,8 +47,8 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>My Orders &amp; Live Tracking — TastyGo</title>
-	<link rel="stylesheet" href="assets/css/tokens.css?v=20261216c">
-	<link rel="stylesheet" href="assets/css/mvc.css?v=20261216c">
+	<link rel="stylesheet" href="assets/css/tokens.css?v=20261216d">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261216d">
 </head>
 <body class="mvc-body">
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>
@@ -56,8 +56,7 @@
 	<main class="mvc-container">
 		<div class="mvc-page-head">
 			<div>
-				<h1 class="mvc-title">My Orders &amp; Live Tracking</h1>
-				<p class="mvc-subtitle">Track active deliveries in real time, chat with your delivery partner, and reorder favourites.</p>
+				<h1 class="mvc-title" style="margin:0;">My Orders</h1>
 			</div>
 			<a href="home" class="mvc-btn mvc-btn-outline mvc-btn-sm">Browse Restaurants</a>
 		</div>
@@ -167,22 +166,31 @@
 						</div>
 
 						<!-- Live Chat with Delivery Partner -->
-						<div style="border:1px solid var(--color-border);border-radius:16px;padding:14px;display:flex;flex-direction:column;height:100%;min-height:320px;background:#fff;">
-							<div style="padding-bottom:10px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;">
-								<strong style="font-size:0.95rem;">Chat with Delivery Partner</strong>
-								<span class="mvc-pill mvc-badge-success">Live</span>
+						<div class="tg-chat-panel" style="border:1px solid var(--color-border);border-radius:16px;padding:14px;display:flex;flex-direction:column;height:100%;background:#fff;">
+							<div style="padding-bottom:10px;border-bottom:1px solid var(--color-border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+								<div style="display:flex;align-items:center;gap:6px;">
+									<strong style="font-size:0.95rem;">Chat with Delivery Partner</strong>
+									<span class="mvc-pill mvc-badge-success" style="font-size:0.72rem;padding:2px 8px;">Live</span>
+									<span class="mvc-pill mvc-badge-danger tg-chat-unread-badge" hidden style="font-size:0.72rem;padding:2px 8px;">0</span>
+								</div>
+								<div style="display:flex;gap:6px;">
+									<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-chat-min-btn" style="font-size:0.74rem;padding:4px 9px;" aria-expanded="true">Minimize</button>
+									<button type="button" class="mvc-btn mvc-btn-primary mvc-btn-sm tg-chat-max-btn" style="font-size:0.74rem;padding:4px 9px;">Maximize</button>
+								</div>
 							</div>
-							<div class="tg-chat-messages" style="flex:1;overflow-y:auto;padding:12px 4px;display:flex;flex-direction:column;gap:8px;max-height:220px;"></div>
-							<div class="tg-chat-status mvc-meta" style="font-size:0.76rem;color:#D9381E;margin-bottom:6px;"></div>
-							<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-								<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-chat-quick" data-msg="Where have you reached?" style="font-size:0.74rem;padding:4px 8px;">Where reached?</button>
-								<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-chat-quick" data-msg="Please call me on arrival." style="font-size:0.74rem;padding:4px 8px;">Call on arrival</button>
-								<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-chat-quick" data-msg="Leave parcel at main gate." style="font-size:0.74rem;padding:4px 8px;">Leave at gate</button>
+							<div class="tg-chat-body" style="display:flex;flex-direction:column;flex:1;margin-top:8px;">
+								<div class="tg-chat-messages" style="flex:1;overflow-y:auto;padding:10px 6px;display:flex;flex-direction:column;gap:8px;min-height:170px;max-height:220px;background:#FAF6F1;border-radius:12px;"></div>
+								<div class="tg-chat-status mvc-meta" style="font-size:0.76rem;color:#D9381E;margin:6px 0;"></div>
+								<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+									<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-chat-quick" data-msg="Where have you reached?" style="font-size:0.74rem;padding:4px 8px;">Where reached?</button>
+									<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-chat-quick" data-msg="Please call me on arrival." style="font-size:0.74rem;padding:4px 8px;">Call on arrival</button>
+									<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-chat-quick" data-msg="Leave parcel at main gate." style="font-size:0.74rem;padding:4px 8px;">Leave at gate</button>
+								</div>
+								<form class="tg-chat-form" style="display:flex;gap:8px;">
+									<input type="text" class="mvc-input tg-chat-input" placeholder="Message delivery partner..." required style="padding:8px 12px;flex:1;">
+									<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm">Send</button>
+								</form>
 							</div>
-							<form class="tg-chat-form" style="display:flex;gap:8px;">
-								<input type="text" class="mvc-input tg-chat-input" placeholder="Message delivery partner..." required style="padding:8px 12px;">
-								<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm">Send</button>
-							</form>
 						</div>
 					</div>
 				</div>
@@ -196,17 +204,13 @@
 				<a href="home" class="mvc-btn mvc-btn-primary mvc-btn-sm">Browse Restaurants</a>
 			</div>
 		<% } else { %>
-			<!-- 2. PRESENT / ACTIVE ORDERS (Not Yet Delivered) -->
-			<section style="margin-bottom:28px;">
-				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-					<h2 class="mvc-title" style="font-size:1.35rem;margin:0;">Present Orders (Not Yet Delivered)</h2>
-					<span class="mvc-pill <%= presentOrders.isEmpty() ? "" : "mvc-badge-warn" %>"><%= presentOrders.size() %> Active</span>
-				</div>
-				<% if (presentOrders.isEmpty()) { %>
-					<div class="mvc-panel">
-						<p class="mvc-meta" style="margin:0;">No active deliveries in progress right now. Your recent deliveries are listed below.</p>
+			<!-- 2. PRESENT / ACTIVE ORDERS (Hidden completely when none active) -->
+			<% if (!presentOrders.isEmpty()) { %>
+				<section style="margin-bottom:28px;">
+					<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+						<h2 class="mvc-title" style="font-size:1.35rem;margin:0;">Active Orders</h2>
+						<span class="mvc-pill mvc-badge-warn"><%= presentOrders.size() %> Active</span>
 					</div>
-				<% } else { %>
 					<div style="display:flex; flex-direction:column; gap:14px;">
 						<% for (Order o : presentOrders) {
 							List<OrderItem> items = orderItemsMap != null ? orderItemsMap.get(o.getOrderId()) : null;
@@ -243,8 +247,8 @@
 							</article>
 						<% } %>
 					</div>
-				<% } %>
-			</section>
+				</section>
+			<% } %>
 
 			<!-- 3. RECENTLY ORDERED ITEMS (Quick Reorder) -->
 			<% if (!recentDishes.isEmpty()) { %>
@@ -276,10 +280,10 @@
 				</section>
 			<% } %>
 
-			<!-- 4. PAST ORDERS (Completed / Delivered History) -->
+			<!-- 4. PAST ORDERS (Completed History) -->
 			<section>
 				<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px;">
-					<h2 class="mvc-title" style="font-size:1.35rem;margin:0;">Past Orders (Delivered History)</h2>
+					<h2 class="mvc-title" style="font-size:1.35rem;margin:0;">Past Orders</h2>
 					<span class="mvc-pill mvc-badge-success"><%= pastOrders.size() %> Completed</span>
 				</div>
 				<% if (pastOrders.isEmpty()) { %>
@@ -327,6 +331,6 @@
 		<% } %>
 	</main>
 
-	<script defer src="assets/js/mvc-live-tracking.js?v=20261216c"></script>
+	<script defer src="assets/js/mvc-live-tracking.js?v=20261216d"></script>
 </body>
 </html>

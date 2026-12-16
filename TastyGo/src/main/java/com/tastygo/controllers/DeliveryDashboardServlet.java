@@ -47,6 +47,24 @@ public class DeliveryDashboardServlet extends HttpServlet {
 		}
 
 		HttpSession session = req.getSession();
+		String action = req.getParameter("action");
+		if ("pollVisibleOrderIds".equalsIgnoreCase(action)) {
+			List<Integer> claimedByOther = orderDAO.getOrderIdsClaimedByOtherAgent(user.getUserId());
+			resp.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+			resp.setHeader("Pragma", "no-cache");
+			resp.setContentType("application/json");
+			resp.setCharacterEncoding("UTF-8");
+			PrintWriter out = resp.getWriter();
+			out.print("{\"claimedByOtherIds\":[");
+			for (int i = 0; i < claimedByOther.size(); i++) {
+				if (i > 0) out.print(",");
+				out.print(claimedByOther.get(i));
+			}
+			out.print("]}");
+			out.flush();
+			return;
+		}
+
 		User freshRider = userDAO.getUser(user.getUserId());
 		if (freshRider != null) {
 			session.setAttribute("user", freshRider);
@@ -55,7 +73,7 @@ public class DeliveryDashboardServlet extends HttpServlet {
 		boolean riderOnline = user.isOnline();
 		session.setAttribute("riderOnline", riderOnline);
 
-		List<Order> allOrders = orderDAO.getAllOrders();
+		List<Order> allOrders = orderDAO.getOrdersVisibleToDeliveryAgent(user.getUserId());
 		Map<Integer, List<OrderItem>> orderItemsMap = new HashMap<>();
 		for (Order o : allOrders) {
 			orderItemsMap.put(o.getOrderId(), orderItemDAO.getOrderItems(o.getOrderId()));
@@ -64,6 +82,17 @@ public class DeliveryDashboardServlet extends HttpServlet {
 		String section = req.getParameter("section");
 		if (section == null || section.trim().isEmpty()) {
 			section = "active";
+		}
+
+		Object notice = session.getAttribute("deliveryNotice");
+		Object err = session.getAttribute("deliveryError");
+		if (notice != null) {
+			req.setAttribute("deliveryNotice", notice);
+			session.removeAttribute("deliveryNotice");
+		}
+		if (err != null) {
+			req.setAttribute("deliveryError", err);
+			session.removeAttribute("deliveryError");
 		}
 
 		req.setAttribute("activeSection", section);
@@ -136,6 +165,21 @@ public class DeliveryDashboardServlet extends HttpServlet {
 				session.setAttribute("user", existing);
 			}
 			section = "profile";
+		} else if ("acceptOrder".equalsIgnoreCase(action)) {
+			int orderId;
+			try {
+				orderId = Integer.parseInt(req.getParameter("orderId"));
+			} catch (NumberFormatException e) {
+				orderId = 0;
+			}
+			if (orderId > 0) {
+				boolean claimed = orderDAO.claimOrderForDelivery(orderId, user.getUserId());
+				if (claimed) {
+					session.setAttribute("deliveryNotice", "Order #" + orderId + " accepted and assigned to you.");
+				} else {
+					session.setAttribute("deliveryError", "Order #" + orderId + " was already accepted by another delivery partner.");
+				}
+			}
 		} else {
 			int orderId;
 			try {
@@ -145,7 +189,10 @@ public class DeliveryDashboardServlet extends HttpServlet {
 			}
 			String status = req.getParameter("status");
 			if (orderId > 0 && status != null && !status.trim().isEmpty()) {
-				orderDAO.updateOrderStatus(orderId, status.trim());
+				boolean updated = orderDAO.updateOrderStatusForDeliveryAgent(orderId, user.getUserId(), status.trim());
+				if (!updated) {
+					session.setAttribute("deliveryError", "Order #" + orderId + " was already accepted by another delivery partner.");
+				}
 			}
 		}
 

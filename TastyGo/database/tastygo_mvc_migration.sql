@@ -64,7 +64,8 @@ CALL sp_add_col_if_missing('MENU_ITEM', 'is_available', 'BOOLEAN NOT NULL DEFAUL
 CALL sp_add_col_if_missing('MENU_ITEM', 'image_path', "VARCHAR(255) NOT NULL DEFAULT 'assets/images/dish-biryani.jpg' AFTER is_available");
 
 -- 4. FOOD_ORDER MVC order lifecycle columns
-CALL sp_add_col_if_missing('FOOD_ORDER', 'restaurant_id', 'BIGINT NOT NULL DEFAULT 1 AFTER customer_id');
+CALL sp_add_col_if_missing('FOOD_ORDER', 'delivery_agent_id', 'BIGINT NULL AFTER customer_id');
+CALL sp_add_col_if_missing('FOOD_ORDER', 'restaurant_id', 'BIGINT NOT NULL DEFAULT 1 AFTER delivery_agent_id');
 CALL sp_add_col_if_missing('FOOD_ORDER', 'order_date', 'TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP AFTER restaurant_id');
 CALL sp_add_col_if_missing('FOOD_ORDER', 'total_amount', 'DECIMAL(10,2) NOT NULL DEFAULT 0.00 AFTER order_date');
 CALL sp_add_col_if_missing('FOOD_ORDER', 'status', "VARCHAR(40) NOT NULL DEFAULT 'PLACED' AFTER total_amount");
