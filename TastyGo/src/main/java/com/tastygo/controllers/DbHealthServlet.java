@@ -5,6 +5,7 @@ import java.io.PrintWriter;
 import java.util.Map;
 
 import com.tastygo.util.DBConnection;
+import com.tastygo.util.DatabaseBootstrapListener;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -19,6 +20,9 @@ public class DbHealthServlet extends HttpServlet {
 
 	@Override
 	protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+		if ("1".equals(req.getParameter("init"))) {
+			DatabaseBootstrapListener.ensureSchemaReady();
+		}
 		Map<String, Object> summary = DBConnection.getHealthSummary();
 		boolean connected = Boolean.TRUE.equals(summary.get("connected"));
 		boolean tablesReady = Boolean.TRUE.equals(summary.get("tablesReady"));

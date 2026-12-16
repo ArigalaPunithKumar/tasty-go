@@ -161,28 +161,44 @@ public class DBConnection {
 		String password = getConfig("TASTYGO_DB_PASSWORD", "DB_PASSWORD", "MYSQLPASSWORD", "MYSQL_PASSWORD");
 		String rawUrl = getConfig("TASTYGO_DB_URL", "MYSQL_URL", "DATABASE_URL", "DB_URL");
 
-		if (rawUrl != null && !rawUrl.contains("<HOST>") && !rawUrl.contains("<DB_NAME>")) {
+		String host = getConfig("TASTYGO_DB_HOST", "DB_HOST", "MYSQLHOST", "MYSQL_HOST");
+		String port = getConfig("TASTYGO_DB_PORT", "DB_PORT", "MYSQLPORT", "MYSQL_PORT");
+		String name = getConfig("TASTYGO_DB_NAME", "DB_NAME", "MYSQLDATABASE", "MYSQL_DATABASE");
+		String sslMode = getConfig("TASTYGO_DB_SSL_MODE", "DB_SSL_MODE");
+
+		if (rawUrl != null) {
 			String normalized = rawUrl.trim();
-			if (normalized.startsWith("mysql://") || normalized.startsWith("mysqls://")) {
-				return parseServiceUri(normalized, user, password);
+			if (normalized.contains("TASTYGO_DB_HOST") && host != null) {
+				normalized = normalized.replace("${TASTYGO_DB_HOST}", host).replace("TASTYGO_DB_HOST", host);
 			}
-			if (normalized.startsWith("jdbc:mysql://")) {
-				// Strip userinfo if embedded inside jdbc:mysql://user:pass@host:port/db
-				String afterPrefix = normalized.substring("jdbc:".length());
-				if (afterPrefix.contains("@")) {
-					return parseServiceUri(afterPrefix, user, password);
+			if (normalized.contains("TASTYGO_DB_PORT") && port != null) {
+				normalized = normalized.replace("${TASTYGO_DB_PORT}", port).replace("TASTYGO_DB_PORT", port);
+			}
+			if (normalized.contains("TASTYGO_DB_NAME") && name != null) {
+				normalized = normalized.replace("${TASTYGO_DB_NAME}", name).replace("TASTYGO_DB_NAME", name);
+			}
+
+			boolean hasUnresolvedPlaceholder = normalized.contains("<HOST>") || normalized.contains("<PORT>")
+					|| normalized.contains("<DB_NAME>") || normalized.contains("TASTYGO_DB_HOST")
+					|| normalized.contains("TASTYGO_DB_PORT") || normalized.contains("TASTYGO_DB_NAME");
+
+			if (!hasUnresolvedPlaceholder) {
+				if (normalized.startsWith("mysql://") || normalized.startsWith("mysqls://")) {
+					return parseServiceUri(normalized, user, password);
 				}
-				String fixedParams = normalizeJdbcParams(normalized);
-				return new ResolvedDbConfig(fixedParams, user, password != null ? password : "");
+				if (normalized.startsWith("jdbc:mysql://")) {
+					String afterPrefix = normalized.substring("jdbc:".length());
+					if (afterPrefix.contains("@")) {
+						return parseServiceUri(afterPrefix, user, password);
+					}
+					String fixedParams = normalizeJdbcParams(normalized);
+					return new ResolvedDbConfig(fixedParams, user, password != null ? password : "");
+				}
+				return new ResolvedDbConfig(normalizeJdbcParams(normalized), user, password != null ? password : "");
 			}
-			return new ResolvedDbConfig(normalizeJdbcParams(normalized), user, password != null ? password : "");
 		}
 
-		String host = getConfig("TASTYGO_DB_HOST", "DB_HOST", "MYSQLHOST", "MYSQL_HOST");
-		String name = getConfig("TASTYGO_DB_NAME", "DB_NAME", "MYSQLDATABASE", "MYSQL_DATABASE");
 		if (host != null && name != null) {
-			String port = getConfig("TASTYGO_DB_PORT", "DB_PORT", "MYSQLPORT", "MYSQL_PORT");
-			String sslMode = getConfig("TASTYGO_DB_SSL_MODE", "DB_SSL_MODE");
 			String resolvedPort = (port != null) ? port : "3306";
 			StringBuilder sb = new StringBuilder();
 			sb.append("jdbc:mysql://").append(host).append(":").append(resolvedPort).append("/").append(name);
