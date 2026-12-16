@@ -2,20 +2,25 @@ package com.tastygo.util;
 
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.net.URI;
 import java.net.URISyntaxException;
+import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.HashMap;
 import java.util.Map;
 
 /**
  * JDBC Connection utility class for TastyGo.
- * Reads configuration from JVM system properties, OS environment variables, or the project's .env file.
+ * Reads configuration from JVM system properties, OS/Render environment variables, or the project's .env file.
+ * Supports both JDBC URLs (jdbc:mysql://...) and cloud Service URIs (mysql://user:pass@host:port/db?ssl-mode=REQUIRED).
  */
 public class DBConnection {
 
@@ -130,41 +135,120 @@ public class DBConnection {
 		return map;
 	}
 
-	private static String getConfig(String key) {
-		String sysVal = trimOrNull(System.getProperty(key));
-		if (sysVal != null) {
-			return sysVal;
+	private static String getConfig(String... keys) {
+		for (String key : keys) {
+			String sysVal = trimOrNull(System.getProperty(key));
+			if (sysVal != null) {
+				return sysVal;
+			}
+			String envVal = trimOrNull(System.getenv(key));
+			if (envVal != null) {
+				return envVal;
+			}
 		}
-		String envVal = trimOrNull(System.getenv(key));
-		if (envVal != null) {
-			return envVal;
+		Map<String, String> dotEnv = getDotEnvMap();
+		for (String key : keys) {
+			String fileVal = trimOrNull(dotEnv.get(key));
+			if (fileVal != null) {
+				return fileVal;
+			}
 		}
-		return trimOrNull(getDotEnvMap().get(key));
+		return null;
 	}
 
-	private static String resolveJdbcUrl() {
-		String explicitUrl = getConfig("TASTYGO_DB_URL");
-		if (explicitUrl != null && !explicitUrl.contains("<HOST>") && !explicitUrl.contains("<DB_NAME>")) {
-			return explicitUrl;
+	private static ResolvedDbConfig resolveConfig() {
+		String user = getConfig("TASTYGO_DB_USER", "DB_USER", "MYSQLUSER", "MYSQL_USER");
+		String password = getConfig("TASTYGO_DB_PASSWORD", "DB_PASSWORD", "MYSQLPASSWORD", "MYSQL_PASSWORD");
+		String rawUrl = getConfig("TASTYGO_DB_URL", "MYSQL_URL", "DATABASE_URL", "DB_URL");
+
+		if (rawUrl != null && !rawUrl.contains("<HOST>") && !rawUrl.contains("<DB_NAME>")) {
+			String normalized = rawUrl.trim();
+			if (normalized.startsWith("mysql://") || normalized.startsWith("mysqls://")) {
+				return parseServiceUri(normalized, user, password);
+			}
+			if (normalized.startsWith("jdbc:mysql://")) {
+				// Strip userinfo if embedded inside jdbc:mysql://user:pass@host:port/db
+				String afterPrefix = normalized.substring("jdbc:".length());
+				if (afterPrefix.contains("@")) {
+					return parseServiceUri(afterPrefix, user, password);
+				}
+				String fixedParams = normalizeJdbcParams(normalized);
+				return new ResolvedDbConfig(fixedParams, user, password != null ? password : "");
+			}
+			return new ResolvedDbConfig(normalizeJdbcParams(normalized), user, password != null ? password : "");
 		}
-		String host = getConfig("TASTYGO_DB_HOST");
-		String name = getConfig("TASTYGO_DB_NAME");
+
+		String host = getConfig("TASTYGO_DB_HOST", "DB_HOST", "MYSQLHOST", "MYSQL_HOST");
+		String name = getConfig("TASTYGO_DB_NAME", "DB_NAME", "MYSQLDATABASE", "MYSQL_DATABASE");
 		if (host != null && name != null) {
-			String port = getConfig("TASTYGO_DB_PORT");
-			String sslMode = getConfig("TASTYGO_DB_SSL_MODE");
+			String port = getConfig("TASTYGO_DB_PORT", "DB_PORT", "MYSQLPORT", "MYSQL_PORT");
+			String sslMode = getConfig("TASTYGO_DB_SSL_MODE", "DB_SSL_MODE");
 			String resolvedPort = (port != null) ? port : "3306";
 			StringBuilder sb = new StringBuilder();
 			sb.append("jdbc:mysql://").append(host).append(":").append(resolvedPort).append("/").append(name);
 			sb.append("?serverTimezone=UTC&allowPublicKeyRetrieval=true");
-			if ("REQUIRED".equalsIgnoreCase(sslMode) || "VERIFY_CA".equalsIgnoreCase(sslMode)
-					|| "VERIFY_IDENTITY".equalsIgnoreCase(sslMode)) {
+			if (sslMode != null && !sslMode.equalsIgnoreCase("DISABLED")) {
 				sb.append("&useSSL=true&sslMode=").append(sslMode);
 			} else {
 				sb.append("&useSSL=false");
 			}
-			return sb.toString();
+			return new ResolvedDbConfig(sb.toString(), user, password != null ? password : "");
 		}
-		return null;
+		return new ResolvedDbConfig(null, user, password != null ? password : "");
+	}
+
+	private static ResolvedDbConfig parseServiceUri(String uriText, String explicitUser, String explicitPass) {
+		try {
+			String normalizedScheme = uriText.startsWith("mysqls://")
+					? "mysql://" + uriText.substring("mysqls://".length())
+					: uriText;
+			URI uri = new URI(normalizedScheme);
+			String host = uri.getHost();
+			int port = uri.getPort() > 0 ? uri.getPort() : 3306;
+			String path = uri.getPath();
+			String dbName = (path != null && path.startsWith("/")) ? path.substring(1) : (path != null ? path : "");
+
+			String parsedUser = explicitUser;
+			String parsedPass = explicitPass;
+			String userInfo = uri.getRawUserInfo();
+			if (userInfo != null && !userInfo.isEmpty()) {
+				int colon = userInfo.indexOf(':');
+				if (colon >= 0) {
+					if (parsedUser == null) {
+						parsedUser = URLDecoder.decode(userInfo.substring(0, colon), StandardCharsets.UTF_8);
+					}
+					if (parsedPass == null) {
+						parsedPass = URLDecoder.decode(userInfo.substring(colon + 1), StandardCharsets.UTF_8);
+					}
+				} else if (parsedUser == null) {
+					parsedUser = URLDecoder.decode(userInfo, StandardCharsets.UTF_8);
+				}
+			}
+
+			StringBuilder jdbc = new StringBuilder();
+			jdbc.append("jdbc:mysql://").append(host).append(":").append(port).append("/").append(dbName);
+			String query = uri.getRawQuery();
+			if (query != null && !query.isEmpty()) {
+				jdbc.append("?").append(query);
+			}
+			return new ResolvedDbConfig(normalizeJdbcParams(jdbc.toString()), parsedUser,
+					parsedPass != null ? parsedPass : "");
+		} catch (URISyntaxException e) {
+			return new ResolvedDbConfig("jdbc:" + uriText, explicitUser, explicitPass != null ? explicitPass : "");
+		}
+	}
+
+	private static String normalizeJdbcParams(String jdbcUrl) {
+		String out = jdbcUrl.replace("ssl-mode=", "sslMode=");
+		String sep = out.contains("?") ? "&" : "?";
+		if (!out.contains("serverTimezone=")) {
+			out += sep + "serverTimezone=UTC";
+			sep = "&";
+		}
+		if (!out.contains("allowPublicKeyRetrieval=")) {
+			out += sep + "allowPublicKeyRetrieval=true";
+		}
+		return out;
 	}
 
 	private static String trimOrNull(String val) {
@@ -176,7 +260,7 @@ public class DBConnection {
 	}
 
 	/**
-	 * Loads the MySQL JDBC driver and returns an active Connection configured via .env or environment variables.
+	 * Loads the MySQL JDBC driver and returns an active Connection configured via environment variables or .env.
 	 *
 	 * @return active JDBC Connection
 	 * @throws SQLException if configuration, driver loading, or connection fails
@@ -188,17 +272,60 @@ public class DBConnection {
 			throw new SQLException("MySQL JDBC Driver not found. Ensure mysql-connector-j JAR is in WEB-INF/lib.", e);
 		}
 
-		String url = resolveJdbcUrl();
-		String user = getConfig("TASTYGO_DB_USER");
-		String password = getConfig("TASTYGO_DB_PASSWORD");
-		if (password == null) {
-			password = "";
-		}
-
-		if (url == null || user == null) {
+		ResolvedDbConfig cfg = resolveConfig();
+		if (cfg.url == null || cfg.user == null) {
 			throw new SQLException(
-					"Database configuration missing. Set TASTYGO_DB_URL (or TASTYGO_DB_HOST/TASTYGO_DB_NAME), TASTYGO_DB_USER, and TASTYGO_DB_PASSWORD in TastyGo/.env or environment variables.");
+					"Database configuration missing. Set TASTYGO_DB_URL (or TASTYGO_DB_HOST and TASTYGO_DB_NAME), TASTYGO_DB_USER, and TASTYGO_DB_PASSWORD in Render Environment Variables or TastyGo/.env.");
 		}
-		return DriverManager.getConnection(url, user, password);
+		return DriverManager.getConnection(cfg.url, cfg.user, cfg.password);
+	}
+
+	/**
+	 * Safe connectivity summary for diagnostics (never returns passwords or full credentials).
+	 */
+	public static Map<String, Object> getHealthSummary() {
+		Map<String, Object> info = new HashMap<>();
+		ResolvedDbConfig cfg = resolveConfig();
+		info.put("hasUrl", cfg.url != null);
+		info.put("hasUser", cfg.user != null);
+		info.put("urlTarget", sanitizeUrlForDisplay(cfg.url));
+		info.put("connected", false);
+		info.put("tablesReady", false);
+
+		try (Connection con = getConnection()) {
+			info.put("connected", true);
+			try (Statement st = con.createStatement();
+				 ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM USER_ACCOUNT")) {
+				if (rs.next()) {
+					info.put("userCount", rs.getInt(1));
+					info.put("tablesReady", true);
+				}
+			} catch (SQLException tableErr) {
+				info.put("error", tableErr.getMessage());
+			}
+		} catch (SQLException e) {
+			info.put("error", e.getMessage());
+		}
+		return info;
+	}
+
+	private static String sanitizeUrlForDisplay(String url) {
+		if (url == null) {
+			return null;
+		}
+		int q = url.indexOf('?');
+		return q > 0 ? url.substring(0, q) : url;
+	}
+
+	private static class ResolvedDbConfig {
+		final String url;
+		final String user;
+		final String password;
+
+		ResolvedDbConfig(String url, String user, String password) {
+			this.url = url;
+			this.user = user;
+			this.password = password;
+		}
 	}
 }

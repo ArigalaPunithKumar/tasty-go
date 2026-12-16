@@ -40,8 +40,17 @@ public class UserDAOImpl implements UserDAO {
 	private static final String SELECT_ALL_USERS_QUERY =
 			"SELECT * FROM USER_ACCOUNT ORDER BY user_id ASC";
 
+	private static final ThreadLocal<String> LAST_ERROR = new ThreadLocal<>();
+
+	public static String getLastError() {
+		String err = LAST_ERROR.get();
+		LAST_ERROR.remove();
+		return err;
+	}
+
 	@Override
 	public int addUser(User user) {
+		LAST_ERROR.remove();
 		int generatedUserId = 0;
 		Connection con = null;
 		try {
@@ -77,6 +86,7 @@ public class UserDAOImpl implements UserDAO {
 
 			con.commit();
 		} catch (SQLException e) {
+			LAST_ERROR.set(e.getMessage());
 			if (con != null) {
 				try {
 					con.rollback();

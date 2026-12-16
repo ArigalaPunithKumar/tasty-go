@@ -87,7 +87,11 @@ public class RegisterServlet extends HttpServlet {
 			}
 			resp.sendRedirect(target);
 		} else {
-			req.setAttribute("error", "Registration failed. Please check database connectivity and try again.");
+			String dbErr = UserDAOImpl.getLastError();
+			String detail = (dbErr != null && !dbErr.trim().isEmpty())
+					? "Registration failed: " + dbErr
+					: "Registration failed. Please check database connectivity and try again.";
+			req.setAttribute("error", detail);
 			req.getRequestDispatcher("signup.jsp").forward(req, resp);
 		}
 	}
