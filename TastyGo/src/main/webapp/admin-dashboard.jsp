@@ -383,8 +383,8 @@
 								<input type="number" name="deliveryTime" class="mvc-input" value="28" min="10">
 							</div>
 							<div class="mvc-form-group">
-								<label>Cover Image Path</label>
-								<input type="text" name="imagePath" class="mvc-input" value="assets/images/dish-biryani.jpg">
+								<label>Cover Image URL</label>
+								<input type="text" name="imagePath" class="mvc-input" placeholder="https://... (direct image URL)" value="https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg">
 							</div>
 							<div>
 								<button type="submit" class="mvc-btn mvc-btn-primary" style="width:100%;height:42px;">+ Add Restaurant</button>

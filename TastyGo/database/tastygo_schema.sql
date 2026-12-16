@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS RESTAURANT (
     admin_user_id BIGINT NULL,
     rating DOUBLE NOT NULL DEFAULT 4.5,
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
-    image_path VARCHAR(255) NOT NULL DEFAULT 'assets/images/dish-biryani.jpg',
+    image_path VARCHAR(512) NOT NULL DEFAULT 'https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg',
     PRIMARY KEY (restaurant_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
@@ -51,7 +51,7 @@ CREATE TABLE IF NOT EXISTS MENU_ITEM (
     category VARCHAR(80) NOT NULL DEFAULT 'Recommended',
     is_veg BOOLEAN NOT NULL DEFAULT TRUE,
     is_available BOOLEAN NOT NULL DEFAULT TRUE,
-    image_path VARCHAR(255) NOT NULL DEFAULT 'assets/images/dish-biryani.jpg',
+    image_path VARCHAR(512) NOT NULL DEFAULT 'https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg',
     PRIMARY KEY (menu_item_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 

@@ -5,6 +5,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 import jakarta.servlet.ServletContextEvent;
 import jakarta.servlet.ServletContextListener;
@@ -63,7 +68,7 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 						+ "admin_user_id BIGINT NULL, "
 						+ "rating DOUBLE NOT NULL DEFAULT 4.5, "
 						+ "is_active BOOLEAN NOT NULL DEFAULT TRUE, "
-						+ "image_path VARCHAR(255) NOT NULL DEFAULT 'assets/images/dish-biryani.jpg', "
+						+ "image_path VARCHAR(512) NOT NULL DEFAULT 'https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg', "
 						+ "PRIMARY KEY (restaurant_id)"
 						+ ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
@@ -76,7 +81,7 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 						+ "category VARCHAR(80) NOT NULL DEFAULT 'Recommended', "
 						+ "is_veg BOOLEAN NOT NULL DEFAULT TRUE, "
 						+ "is_available BOOLEAN NOT NULL DEFAULT TRUE, "
-						+ "image_path VARCHAR(255) NOT NULL DEFAULT 'assets/images/dish-biryani.jpg', "
+						+ "image_path VARCHAR(512) NOT NULL DEFAULT 'https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg', "
 						+ "PRIMARY KEY (menu_item_id)"
 						+ ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
@@ -217,7 +222,10 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 			addColumnIfMissing(con, "SUPPORT_TICKET", "restaurant_id", "BIGINT NULL AFTER raised_by_role");
 			addColumnIfMissing(con, "SUPPORT_TICKET", "proof_image_path", "VARCHAR(255) NULL AFTER subject");
 
+			widenImagePathColumn(con, "RESTAURANT");
+			widenImagePathColumn(con, "MENU_ITEM");
 			seedInitialCatalogIfEmpty(con);
+			assignDistinctRestaurantImages(con);
 			return "OK";
 		} catch (SQLException e) {
 			return e.getMessage();
@@ -272,11 +280,11 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 			}
 
 			st.executeUpdate("INSERT INTO RESTAURANT (restaurant_id, name, cuisine_type, delivery_time, address, admin_user_id, rating, is_active, image_path) VALUES "
-					+ "(1, 'Spice Garden', 'North Indian, Tandoor, Mughlai', 28, '12th Main, Indiranagar, Bengaluru', " + partnerId + ", 4.7, TRUE, 'assets/images/dish-north-indian.jpg'), "
-					+ "(2, 'The Biryani House', 'Hyderabadi Biryani, Kebabs', 32, 'Koramangala 5th Block, Bengaluru', " + partnerId + ", 4.8, TRUE, 'assets/images/dish-biryani.jpg'), "
-					+ "(3, 'Pizza Palace', 'Wood-Fired Pizza, Italian, Pasta', 25, 'Church Street, Bengaluru', " + partnerId + ", 4.6, TRUE, 'assets/images/dish-pizza.jpg'), "
-					+ "(4, 'South Indian Express', 'Dosa, Idli, Filter Coffee', 20, 'Jayanagar 4th Block, Bengaluru', " + partnerId + ", 4.7, TRUE, 'assets/images/dish-south-indian.jpg'), "
-					+ "(5, 'Burger Junction', 'Smash Burgers, Fries, Shakes', 22, 'HSR Layout Sector 1, Bengaluru', " + partnerId + ", 4.5, TRUE, 'assets/images/dish-burger.jpg')");
+					+ "(1, 'Spice Garden', 'North Indian, Tandoor, Mughlai', 28, '12th Main, Indiranagar, Bengaluru', " + partnerId + ", 4.7, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg/960px-Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg'), "
+					+ "(2, 'The Biryani House', 'Hyderabadi Biryani, Kebabs', 32, 'Koramangala 5th Block, Bengaluru', " + partnerId + ", 4.8, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Hyderabadi_Chicken_Biryani.jpg/960px-Hyderabadi_Chicken_Biryani.jpg'), "
+					+ "(3, 'Pizza Palace', 'Wood-Fired Pizza, Italian, Pasta', 25, 'Church Street, Bengaluru', " + partnerId + ", 4.6, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Pizza-3007395.jpg/960px-Pizza-3007395.jpg'), "
+					+ "(4, 'South Indian Express', 'Dosa, Idli, Filter Coffee', 20, 'Jayanagar 4th Block, Bengaluru', " + partnerId + ", 4.7, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Masala_Dosa_2023.jpg/960px-Masala_Dosa_2023.jpg'), "
+					+ "(5, 'Burger Junction', 'Smash Burgers, Fries, Shakes', 22, 'HSR Layout Sector 1, Bengaluru', " + partnerId + ", 4.5, TRUE, 'https://www.themealdb.com/images/media/meals/44bzep1761848278.jpg')");
 
 			st.executeUpdate("INSERT INTO MENU_ITEM (restaurant_id, item_name, description, price, category, is_veg, is_available, image_path) VALUES "
 					+ "(1, 'Paneer Butter Masala', 'Silky tomato-cashew makhani gravy with char-grilled malai paneer.', 289.00, 'Main Course', TRUE, TRUE, 'assets/images/dish-north-indian.jpg'), "
@@ -292,5 +300,154 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 					+ "(5, 'Classic Chicken Burger', 'Double-seared smashed chicken patty with melted cheddar and brioche bun.', 259.00, 'Burgers', FALSE, TRUE, 'assets/images/dish-burger.jpg'), "
 					+ "(5, 'Peri-Peri Crispy Fries & Shake', 'Golden spiced fries paired with a chilled mango cooler.', 179.00, 'Beverages', TRUE, TRUE, 'assets/images/dish-beverage.jpg')");
 		}
+	}
+
+	private static void widenImagePathColumn(Connection con, String table) throws SQLException {
+		String sql = "SELECT CHARACTER_MAXIMUM_LENGTH FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = 'image_path'";
+		try (PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setString(1, table);
+			try (ResultSet rs = ps.executeQuery()) {
+				if (rs.next()) {
+					int len = rs.getInt(1);
+					if (len > 0 && len < 512) {
+						try (Statement st = con.createStatement()) {
+							st.execute("ALTER TABLE " + table + " MODIFY COLUMN image_path VARCHAR(512) NOT NULL DEFAULT 'https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg'");
+						}
+					}
+				}
+			}
+		}
+	}
+
+	private static void assignDistinctRestaurantImages(Connection con) throws SQLException {
+		List<String> southIndianPool = Arrays.asList(
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Masala_Dosa_2023.jpg/960px-Masala_Dosa_2023.jpg",
+				"https://www.themealdb.com/images/media/meals/wuxrtu1483564410.jpg",
+				"https://www.themealdb.com/images/media/meals/xxpqsy1511452222.jpg"
+		);
+		List<String> biryaniPool = Arrays.asList(
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Hyderabadi_Chicken_Biryani.jpg/960px-Hyderabadi_Chicken_Biryani.jpg",
+				"https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg",
+				"https://www.themealdb.com/images/media/meals/er4d081765186828.jpg",
+				"https://www.themealdb.com/images/media/meals/wyxwsp1486979827.jpg",
+				"https://www.themealdb.com/images/media/meals/qptpvt1487339892.jpg",
+				"https://upload.wikimedia.org/wikipedia/commons/e/e1/Chickentandoori.jpg"
+		);
+		List<String> northIndianPool = Arrays.asList(
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg/960px-Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg",
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Shahi_panner.jpg/960px-Shahi_panner.jpg",
+				"https://www.themealdb.com/images/media/meals/xxpqsy1511452222.jpg",
+				"https://www.themealdb.com/images/media/meals/qptpvt1487339892.jpg",
+				"https://www.themealdb.com/images/media/meals/wuxrtu1483564410.jpg"
+		);
+		List<String> andhraPool = Arrays.asList(
+				"https://www.themealdb.com/images/media/meals/wyxwsp1486979827.jpg",
+				"https://upload.wikimedia.org/wikipedia/commons/e/e1/Chickentandoori.jpg",
+				"https://www.themealdb.com/images/media/meals/er4d081765186828.jpg",
+				"https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg"
+		);
+		List<String> pizzaPool = Arrays.asList(
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Pizza-3007395.jpg/960px-Pizza-3007395.jpg",
+				"https://www.themealdb.com/images/media/meals/lrfdwz1764438393.jpg"
+		);
+		List<String> burgerPool = Arrays.asList(
+				"https://www.themealdb.com/images/media/meals/44bzep1761848278.jpg",
+				"https://www.themealdb.com/images/media/meals/lgmnff1763789847.jpg"
+		);
+		List<String> allPool = Arrays.asList(
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Masala_Dosa_2023.jpg/960px-Masala_Dosa_2023.jpg",
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Hyderabadi_Chicken_Biryani.jpg/960px-Hyderabadi_Chicken_Biryani.jpg",
+				"https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg",
+				"https://upload.wikimedia.org/wikipedia/commons/e/e1/Chickentandoori.jpg",
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg/960px-Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg",
+				"https://www.themealdb.com/images/media/meals/wyxwsp1486979827.jpg",
+				"https://www.themealdb.com/images/media/meals/er4d081765186828.jpg",
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Shahi_panner.jpg/960px-Shahi_panner.jpg",
+				"https://www.themealdb.com/images/media/meals/xxpqsy1511452222.jpg",
+				"https://www.themealdb.com/images/media/meals/qptpvt1487339892.jpg",
+				"https://www.themealdb.com/images/media/meals/wuxrtu1483564410.jpg",
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Pizza-3007395.jpg/960px-Pizza-3007395.jpg",
+				"https://www.themealdb.com/images/media/meals/44bzep1761848278.jpg",
+				"https://www.themealdb.com/images/media/meals/sstssx1487349585.jpg",
+				"https://upload.wikimedia.org/wikipedia/commons/c/c1/Gulab-jamun-wallpaper-1.jpg"
+		);
+
+		List<Object[]> rows = new ArrayList<>();
+		Set<String> usedUrls = new HashSet<>();
+		try (Statement st = con.createStatement();
+			 ResultSet rs = st.executeQuery("SELECT restaurant_id, name, cuisine_type, image_path FROM RESTAURANT ORDER BY restaurant_id ASC")) {
+			while (rs.next()) {
+				int id = rs.getInt("restaurant_id");
+				String name = rs.getString("name");
+				String cuisine = rs.getString("cuisine_type");
+				String img = rs.getString("image_path");
+				rows.add(new Object[] { id, name, cuisine, img });
+				if (img != null && img.startsWith("http") && !usedUrls.contains(img)) {
+					usedUrls.add(img);
+				}
+			}
+		}
+
+		Set<String> seenAssigned = new HashSet<>();
+		try (PreparedStatement upd = con.prepareStatement("UPDATE RESTAURANT SET image_path = ? WHERE restaurant_id = ?")) {
+			int fallbackIdx = 0;
+			for (Object[] row : rows) {
+				int id = (Integer) row[0];
+				String name = ((String) row[1] != null ? (String) row[1] : "").toLowerCase();
+				String cuisine = ((String) row[2] != null ? (String) row[2] : "").toLowerCase();
+				String img = (String) row[3];
+
+				boolean needsDirectUrl = (img == null || img.trim().isEmpty() || img.startsWith("assets/") || seenAssigned.contains(img));
+				if (!needsDirectUrl) {
+					seenAssigned.add(img);
+					continue;
+				}
+
+				String text = name + " " + cuisine;
+				List<String> preferred;
+				if (text.contains("pizza") || text.contains("italian")) {
+					preferred = pizzaPool;
+				} else if (text.contains("burger") || text.contains("smash")) {
+					preferred = burgerPool;
+				} else if (text.contains("south indian") || text.contains("dosa") || text.contains("idli") || text.contains("ruchis")) {
+					preferred = southIndianPool;
+				} else if (text.contains("biryani") || text.contains("biriyani") || text.contains("hyderabadi") || text.contains("paradise") || text.contains("aromas")) {
+					preferred = biryaniPool;
+				} else if (text.contains("andhra") || text.contains("nagarjuna") || text.contains("shanmukha")) {
+					preferred = andhraPool;
+				} else {
+					preferred = northIndianPool;
+				}
+
+				String chosen = pickUnused(preferred, usedUrls, seenAssigned);
+				if (chosen == null) {
+					chosen = pickUnused(allPool, usedUrls, seenAssigned);
+				}
+				if (chosen == null) {
+					chosen = allPool.get(fallbackIdx % allPool.size());
+					fallbackIdx++;
+				}
+
+				usedUrls.add(chosen);
+				seenAssigned.add(chosen);
+				upd.setString(1, chosen);
+				upd.setInt(2, id);
+				upd.executeUpdate();
+			}
+		}
+	}
+
+	private static String pickUnused(List<String> pool, Set<String> usedUrls, Set<String> seenAssigned) {
+		for (String candidate : pool) {
+			if (!usedUrls.contains(candidate) && !seenAssigned.contains(candidate)) {
+				return candidate;
+			}
+		}
+		for (String candidate : pool) {
+			if (!seenAssigned.contains(candidate)) {
+				return candidate;
+			}
+		}
+		return null;
 	}
 }
