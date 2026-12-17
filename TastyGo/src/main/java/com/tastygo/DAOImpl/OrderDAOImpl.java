@@ -379,6 +379,21 @@ public class OrderDAOImpl implements OrderDAO {
 	}
 
 	@Override
+	public boolean updateOrderDeliveryAddress(int orderId, int customerId, String deliveryAddress) {
+		String sql = "UPDATE FOOD_ORDER SET delivery_address = ? WHERE order_id = ? AND customer_id = ?";
+		try (Connection con = DBConnection.getConnection();
+			 PreparedStatement pstmt = con.prepareStatement(sql)) {
+			pstmt.setString(1, deliveryAddress);
+			pstmt.setInt(2, orderId);
+			pstmt.setInt(3, customerId);
+			return pstmt.executeUpdate() > 0;
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+		return false;
+	}
+
+	@Override
 	public void deleteOrder(int orderId) {
 		try (Connection con = DBConnection.getConnection();
 			 PreparedStatement pstmt = con.prepareStatement(DELETE_ORDER_QUERY)) {

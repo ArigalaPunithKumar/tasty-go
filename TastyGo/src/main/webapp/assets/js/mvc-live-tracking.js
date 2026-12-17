@@ -14,7 +14,7 @@
       '  box-shadow: 0 24px 64px rgba(17, 13, 28, 0.35) !important; border-radius: 22px !important;',
       '  padding: 22px !important; display: flex; flex-direction: column;',
       '}',
-      '.tg-live-tracking-widget.is-maximized .tg-osm-frame { height: 340px !important; }',
+      '.tg-live-tracking-widget.is-maximized .tg-leaflet-map { height: 360px !important; }',
       '.tg-live-tracking-widget.is-maximized .tg-chat-messages { max-height: 360px !important; }',
       '.tg-chat-panel.is-chat-minimized .tg-chat-body { display: none !important; }',
       '.tg-chat-panel.is-chat-maximized {',
@@ -32,6 +32,11 @@
       '.tg-step-pill { text-align: center; font-size: 0.72rem; font-weight: 700; padding: 6px 8px; border-radius: 999px; border: 1px solid #E7DDD4; background: #FAF6F1; color: #7C6E66; transition: all 0.25s ease; }',
       '.tg-step-pill.is-done { background: #E9F7F1; border-color: #168A5B; color: #168A5B; }',
       '.tg-step-pill.is-current { background: #D9381E; border-color: #D9381E; color: #fff; box-shadow: 0 4px 12px rgba(217, 56, 30, 0.25); }',
+      '.tg-leaflet-map { width: 100%; height: 260px; border-radius: 14px; border: 1px solid #E5D9CD; background: #F5EFE8; z-index: 1; }',
+      '@media (max-width: 640px) { .tg-leaflet-map { height: 215px; } }',
+      '.tg-map-pin-bike { background: #231A16; border: 3px solid #F9D65C; border-radius: 50%; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(0,0,0,0.32); }',
+      '.tg-map-pin-home { background: #168A5B; border: 3px solid #FFFFFF; color: #FFFFFF; font-weight: 800; font-size: 11px; border-radius: 999px; padding: 4px 10px; box-shadow: 0 6px 16px rgba(22,138,91,0.35); white-space: nowrap; }',
+      '.tg-map-pin-rider-tag { background: #D9381E; border: 2px solid #FFFFFF; color: #FFFFFF; font-weight: 700; font-size: 10px; border-radius: 999px; padding: 2px 7px; margin-top: 2px; white-space: nowrap; }',
       '@keyframes tgPulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.5; } }',
       '.tg-live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #168A5B; margin-right: 6px; animation: tgPulseDot 1.6s infinite; }'
     ].join('\n');
@@ -111,6 +116,7 @@
     if (!orderId) return;
 
     var isChatOnly = root.getAttribute('data-chat-only') === 'true';
+    var isRiderMap = root.getAttribute('data-rider-map') === 'true';
     var statusBadge = root.querySelector('.tg-track-status-badge');
     var headlineEl = root.querySelector('.tg-track-headline');
     var pickupTextEl = root.querySelector('.tg-track-pickup-text');
@@ -123,7 +129,10 @@
     var activeRoutePath = root.querySelector('.tg-route-active');
     var osmToggleBtn = root.querySelector('.tg-osm-toggle');
     var osmFrameWrap = root.querySelector('.tg-osm-frame-wrap');
-    var osmFrame = root.querySelector('.tg-osm-frame');
+    var mapEl = root.querySelector('.tg-leaflet-map');
+    var mapEmptyMsg = root.querySelector('.tg-map-empty-msg');
+    var shareCustPinBtn = root.querySelector('.tg-share-cust-gps');
+    var recenterBtn = root.querySelector('.tg-map-recenter-btn');
     var minBtn = root.querySelector('.tg-track-min-btn');
     var maxBtn = root.querySelector('.tg-track-max-btn');
     var unreadBadges = root.querySelectorAll('.tg-chat-unread-badge');
@@ -144,12 +153,27 @@
     var chatPolling = false;
     var trackPolling = false;
 
+    // Leaflet dual-pin live street map state
+    var leafletMap = null;
+    var riderMarker = null;
+    var customerMarker = null;
+    var routeLine = null;
+    var mapFittedOnce = false;
+
     function resetUnreadBadges() {
       unreadCount = 0;
       Array.prototype.forEach.call(unreadBadges, function (b) {
         b.hidden = true;
         b.textContent = '0';
       });
+    }
+
+    function refreshMapSize() {
+      if (leafletMap) {
+        setTimeout(function () {
+          leafletMap.invalidateSize();
+        }, 120);
+      }
     }
 
     function updateMinimizeState(minimized) {
@@ -163,6 +187,7 @@
       }
       if (!minimized) {
         resetUnreadBadges();
+        refreshMapSize();
         if (chatBox) {
           chatBox.scrollTop = chatBox.scrollHeight;
         }
@@ -184,6 +209,7 @@
         osmToggleBtn.textContent = 'Hide Live Street Map';
         if (latestTrackData) updateRouteVisual(latestTrackData);
       }
+      refreshMapSize();
     }
 
     if (minBtn) {
@@ -279,6 +305,139 @@
       });
     }
 
+    function buildBikeIcon(labelText) {
+      return window.L.divIcon({
+        className: 'tg-bike-div-icon',
+        iconSize: [44, 54],
+        iconAnchor: [22, 22],
+        html: '<div style="display:flex;flex-direction:column;align-items:center;">'
+          + '<div class="tg-map-pin-bike">'
+          + '<svg viewBox="0 0 36 36" width="22" height="22" aria-hidden="true">'
+          + '<circle cx="9" cy="24" r="4.5" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>'
+          + '<circle cx="27" cy="24" r="4.5" fill="none" stroke="#FFFFFF" stroke-width="2.4"/>'
+          + '<path d="M9 24 L16 14 L23 14 L27 24 M16 14 L14 9 L19 9" fill="none" stroke="#F9D65C" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+          + '</svg></div>'
+          + '<span class="tg-map-pin-rider-tag">' + escapeHtml(labelText) + '</span>'
+          + '</div>'
+      });
+    }
+
+    function buildCustomerIcon(labelText) {
+      return window.L.divIcon({
+        className: 'tg-home-div-icon',
+        iconSize: [96, 28],
+        iconAnchor: [48, 14],
+        html: '<div class="tg-map-pin-home">' + escapeHtml(labelText) + '</div>'
+      });
+    }
+
+    function fitMapToMarkers(forceFit) {
+      if (!leafletMap || !window.L) return;
+      var pts = [];
+      if (riderMarker) pts.push(riderMarker.getLatLng());
+      if (customerMarker) pts.push(customerMarker.getLatLng());
+      if (!pts.length) return;
+      if (pts.length === 1) {
+        if (!mapFittedOnce || forceFit) {
+          leafletMap.setView(pts[0], 15);
+          mapFittedOnce = true;
+        }
+      } else if (!mapFittedOnce || forceFit) {
+        leafletMap.fitBounds(window.L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
+        mapFittedOnce = true;
+      }
+    }
+
+    function updateLeafletMap(data) {
+      if (!mapEl || (osmFrameWrap && osmFrameWrap.hidden)) return;
+      if (typeof window.L === 'undefined') {
+        if (mapEmptyMsg) {
+          mapEmptyMsg.textContent = 'Street map library failed to load; route progress remains active.';
+          mapEmptyMsg.hidden = false;
+        }
+        return;
+      }
+
+      var hasRider = Boolean(data.hasGps && data.lat != null && data.lng != null);
+      var hasCust = Boolean(data.hasCustomerGps && data.customerLat != null && data.customerLng != null);
+
+      if (!hasRider && !hasCust) {
+        mapEl.hidden = true;
+        if (mapEmptyMsg) {
+          mapEmptyMsg.textContent = isRiderMap
+            ? 'Share your GPS location and ask customer for dropoff pin to view live street route.'
+            : 'Waiting for delivery partner GPS or click "Share My Pin" to view both pins on the live street map.';
+          mapEmptyMsg.hidden = false;
+        }
+        return;
+      }
+
+      mapEl.hidden = false;
+      if (mapEmptyMsg) mapEmptyMsg.hidden = true;
+
+      if (!leafletMap) {
+        var initCenter = hasRider ? [Number(data.lat), Number(data.lng)] : [Number(data.customerLat), Number(data.customerLng)];
+        leafletMap = window.L.map(mapEl, { zoomControl: true }).setView(initCenter, 14);
+        window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap'
+        }).addTo(leafletMap);
+      }
+
+      if (hasRider) {
+        var rLatLng = [Number(data.lat), Number(data.lng)];
+        var rLabel = isRiderMap ? 'You (Bike)' : (data.riderName ? data.riderName.split(' ')[0] + ' (Bike)' : 'Rider');
+        if (!riderMarker) {
+          riderMarker = window.L.marker(rLatLng, { icon: buildBikeIcon(rLabel) }).addTo(leafletMap);
+        } else {
+          riderMarker.setLatLng(rLatLng);
+          riderMarker.setIcon(buildBikeIcon(rLabel));
+        }
+        riderMarker.bindPopup('<strong>' + escapeHtml(data.riderName || 'Delivery Partner') + '</strong><br>Live GPS Location');
+      } else if (riderMarker) {
+        leafletMap.removeLayer(riderMarker);
+        riderMarker = null;
+      }
+
+      if (hasCust) {
+        var cLatLng = [Number(data.customerLat), Number(data.customerLng)];
+        var cLabel = isRiderMap ? 'Customer Dropoff' : 'Your Location';
+        if (!customerMarker) {
+          customerMarker = window.L.marker(cLatLng, { icon: buildCustomerIcon(cLabel) }).addTo(leafletMap);
+        } else {
+          customerMarker.setLatLng(cLatLng);
+          customerMarker.setIcon(buildCustomerIcon(cLabel));
+        }
+        customerMarker.bindPopup('<strong>' + escapeHtml(cLabel) + '</strong><br>' + escapeHtml(data.deliveryAddress || ''));
+      } else if (customerMarker) {
+        leafletMap.removeLayer(customerMarker);
+        customerMarker = null;
+      }
+
+      if (hasRider && hasCust) {
+        var linePts = [
+          [Number(data.lat), Number(data.lng)],
+          [Number(data.customerLat), Number(data.customerLng)]
+        ];
+        if (!routeLine) {
+          routeLine = window.L.polyline(linePts, {
+            color: '#D9381E',
+            weight: 4,
+            dashArray: '8, 8',
+            opacity: 0.9
+          }).addTo(leafletMap);
+        } else {
+          routeLine.setLatLngs(linePts);
+        }
+      } else if (routeLine) {
+        leafletMap.removeLayer(routeLine);
+        routeLine = null;
+      }
+
+      refreshMapSize();
+      fitMapToMarkers(false);
+    }
+
     function updateRouteVisual(data) {
       latestTrackData = data;
       var pct = statusToProgress(data.status, data);
@@ -310,7 +469,12 @@
           var distLabel = typeof data.distanceKm === 'number'
             ? (' \u2022 ' + Number(data.distanceKm).toFixed(2) + ' km away (~' + data.etaMinutes + ' min)')
             : '';
-          gpsPillEl.textContent = 'GPS: ' + Number(data.lat).toFixed(4) + ', ' + Number(data.lng).toFixed(4) + distLabel;
+          gpsPillEl.textContent = (isRiderMap ? 'Route Distance' : 'Rider Live GPS: ' + Number(data.lat).toFixed(4) + ', ' + Number(data.lng).toFixed(4)) + distLabel;
+          if (isRiderMap && typeof data.distanceKm !== 'number') {
+            gpsPillEl.textContent = data.hasCustomerGps ? 'Live GPS Active' : 'Waiting for customer dropoff pin';
+          }
+        } else if (data.hasCustomerGps && isRiderMap) {
+          gpsPillEl.textContent = 'Customer pin pinned \u2022 Share your GPS to see route';
         } else if (data.riderAvailable) {
           gpsPillEl.textContent = 'Rider GPS: waiting for coordinates';
         } else {
@@ -331,17 +495,7 @@
         activeRoutePath.style.strokeDashoffset = String(dashOffset);
       }
 
-      if (osmFrame && data.hasGps && osmFrameWrap && !osmFrameWrap.hidden) {
-        var lat = Number(data.lat);
-        var lng = Number(data.lng);
-        var bbox = (lng - 0.012) + ',' + (lat - 0.012) + ',' + (lng + 0.012) + ',' + (lat + 0.012);
-        var nextSrc = 'https://www.openstreetmap.org/export/embed.html?bbox=' + encodeURIComponent(bbox) +
-          '&layer=mapnik&marker=' + encodeURIComponent(lat + ',' + lng);
-        if (osmFrame.getAttribute('data-last-src') !== nextSrc) {
-          osmFrame.setAttribute('data-last-src', nextSrc);
-          osmFrame.src = nextSrc;
-        }
-      }
+      updateLeafletMap(data);
     }
 
     function pollTrack() {
@@ -352,7 +506,7 @@
         credentials: 'same-origin'
       }).then(function (res) {
         if (res.status === 401 || res.status === 403 || res.status === 404) {
-          if (syncTimeEl) syncTimeEl.textContent = 'Session switched — please sign in as Customer';
+          if (syncTimeEl) syncTimeEl.textContent = 'Session switched — please sign in again';
           return null;
         }
         if (!res.ok) return null;
@@ -363,6 +517,55 @@
         updateRouteVisual(data);
       }).catch(function () {
         trackPolling = false;
+      });
+    }
+
+    if (shareCustPinBtn) {
+      shareCustPinBtn.addEventListener('click', function () {
+        if (!navigator.geolocation) {
+          if (syncTimeEl) syncTimeEl.textContent = 'Geolocation not supported by browser';
+          return;
+        }
+        shareCustPinBtn.disabled = true;
+        shareCustPinBtn.textContent = 'Pinning GPS...';
+        navigator.geolocation.getCurrentPosition(
+          function (pos) {
+            var bodyStr = 'action=updateCustomerLocation&orderId=' + encodeURIComponent(orderId)
+              + '&lat=' + encodeURIComponent(String(pos.coords.latitude))
+              + '&lng=' + encodeURIComponent(String(pos.coords.longitude));
+            fetch('track-order?_t=' + Date.now(), {
+              method: 'POST',
+              cache: 'no-store',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8' },
+              body: bodyStr
+            }).then(function (res) {
+              shareCustPinBtn.disabled = false;
+              shareCustPinBtn.textContent = 'Share My Pin';
+              return res.ok ? res.json() : null;
+            }).then(function (data) {
+              if (data) {
+                mapFittedOnce = false;
+                updateRouteVisual(data);
+              }
+            }).catch(function () {
+              shareCustPinBtn.disabled = false;
+              shareCustPinBtn.textContent = 'Share My Pin';
+            });
+          },
+          function () {
+            shareCustPinBtn.disabled = false;
+            shareCustPinBtn.textContent = 'Share My Pin';
+            if (syncTimeEl) syncTimeEl.textContent = 'Allow location permission to share dropoff pin';
+          },
+          { enableHighAccuracy: true, timeout: 10000 }
+        );
+      });
+    }
+
+    if (recenterBtn) {
+      recenterBtn.addEventListener('click', function () {
+        fitMapToMarkers(true);
       });
     }
 
@@ -486,7 +689,7 @@
         osmFrameWrap.hidden = !osmFrameWrap.hidden;
         osmToggleBtn.textContent = osmFrameWrap.hidden ? 'Show Live Street Map' : 'Hide Live Street Map';
         if (!osmFrameWrap.hidden && latestTrackData) {
-          updateRouteVisual(latestTrackData);
+          updateLeafletMap(latestTrackData);
         }
       });
     }
@@ -500,6 +703,7 @@
       root.setAttribute('data-order-id', orderId);
       lastRenderedMsgKey = '';
       seenLastMsgId = 0;
+      mapFittedOnce = false;
       resetUnreadBadges();
       Array.prototype.forEach.call(document.querySelectorAll('.tg-track-order-switch'), function (btn) {
         var active = btn.getAttribute('data-order-id') === orderId;
@@ -526,7 +730,7 @@
 
     if (!isChatOnly) {
       pollTrack();
-      setInterval(pollTrack, 2000);
+      setInterval(pollTrack, isRiderMap ? 2500 : 2000);
     }
     pollChat();
     setInterval(pollChat, 1500);

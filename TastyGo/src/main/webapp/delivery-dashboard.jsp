@@ -46,6 +46,7 @@
 	<link rel="stylesheet" href="assets/css/components.css">
 	<link rel="stylesheet" href="assets/css/dashboards.css">
 	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
+	<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css?v=20261217m">
 </head>
 <body class="mvc-body">
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>
@@ -191,7 +192,7 @@
 											: ("Customer #" + o.getCustomerId());
 									boolean assignedToMe = o.getDeliveryAgentId() != null && o.getDeliveryAgentId().intValue() == rider.getUserId();
 								%>
-									<article class="delivery-job-card" data-delivery-order-card="<%= o.getOrderId() %>">
+									<article class="delivery-job-card tg-live-tracking-widget" data-delivery-order-card="<%= o.getOrderId() %>" data-order-id="<%= o.getOrderId() %>" data-rider-map="true">
 										<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
 											<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
 												<strong style="font-size:1.08rem;">Order #<%= o.getOrderId() %></strong>
@@ -243,6 +244,23 @@
 											<% } %>
 										</div>
 
+										<div style="margin-bottom:12px;border:1px solid var(--color-border);border-radius:14px;padding:12px;background:#FFFBF7;">
+											<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+												<div>
+													<div style="font-size:0.84rem;font-weight:700;color:#231A16;">Live Route Map (You &amp; Customer)</div>
+													<div class="tg-track-gps-pill mvc-meta" style="font-size:0.75rem;color:#168A5B;font-weight:700;margin-top:2px;">Checking GPS...</div>
+												</div>
+												<div style="display:flex;gap:6px;flex-wrap:wrap;">
+													<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-map-recenter-btn" style="font-size:0.74rem;padding:4px 9px;">Recenter Map</button>
+													<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-osm-toggle" style="font-size:0.74rem;padding:4px 9px;">Hide Map</button>
+												</div>
+											</div>
+											<div class="tg-osm-frame-wrap" style="border-radius:12px;overflow:hidden;border:1px solid var(--color-border);background:#fff;">
+												<div class="tg-leaflet-map" style="width:100%;height:230px;display:block;"></div>
+												<div class="tg-map-empty-msg mvc-meta" hidden style="padding:10px;text-align:center;"></div>
+											</div>
+										</div>
+
 										<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
 											<% if (o.getDeliveryAgentId() == null) { %>
 												<form action="delivery-dashboard" method="post">
@@ -278,7 +296,7 @@
 											<% } %>
 										</div>
 
-										<div class="tg-live-tracking-widget tg-chat-panel" data-order-id="<%= o.getOrderId() %>" data-chat-only="true" style="margin-top:14px;border:1px solid var(--color-border);border-radius:14px;padding:14px;background:#fff;">
+										<div class="tg-chat-panel" style="margin-top:14px;border:1px solid var(--color-border);border-radius:14px;padding:14px;background:#fff;">
 											<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--color-border);">
 												<div style="display:flex;align-items:center;gap:6px;">
 													<strong style="font-size:0.92rem;">Chat with <%= HtmlUtil.esc(custDisplayName) %> (Order #<%= o.getOrderId() %>)</strong>
@@ -510,6 +528,7 @@
 		setInterval(pollClaimedByOthers, 2500);
 	})();
 	</script>
-	<script defer src="assets/js/mvc-live-tracking.js?v=20261216d"></script>
+	<script defer src="assets/vendor/leaflet/leaflet.js?v=20261217m"></script>
+	<script defer src="assets/js/mvc-live-tracking.js?v=20261217n"></script>
 </body>
 </html>

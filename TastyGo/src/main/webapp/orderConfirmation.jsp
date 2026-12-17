@@ -20,6 +20,7 @@
 	<title>Order Confirmed — TastyGo</title>
 	<link rel="stylesheet" href="assets/css/tokens.css?v=20261217m">
 	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
+	<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css?v=20261217m">
 	<style>
 		.oc-stage {
 			position: relative;
@@ -229,11 +230,17 @@
 						</div>
 					</div>
 
-					<div style="display:flex;justify-content:flex-end;margin-bottom:10px;">
-						<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-osm-toggle">Show Live Street Map</button>
+					<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+						<span style="font-size:0.84rem;font-weight:700;color:#231A16;">Interactive Street Map (Rider &amp; Dropoff)</span>
+						<div style="display:flex;gap:6px;flex-wrap:wrap;">
+							<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-share-cust-gps">Share My Pin</button>
+							<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-map-recenter-btn">Recenter Map</button>
+							<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-osm-toggle">Hide Live Street Map</button>
+						</div>
 					</div>
-					<div class="tg-osm-frame-wrap" hidden style="margin-bottom:12px;">
-						<iframe class="tg-osm-frame" title="Live OpenStreetMap Rider Location" width="100%" height="220" style="border:1px solid var(--color-border);border-radius:12px;"></iframe>
+					<div class="tg-osm-frame-wrap" style="margin-bottom:12px;border:1px solid var(--color-border);border-radius:12px;overflow:hidden;background:#fff;">
+						<div class="tg-leaflet-map" style="width:100%;height:240px;display:block;"></div>
+						<div class="tg-map-empty-msg mvc-meta" hidden style="padding:12px;text-align:center;"></div>
 					</div>
 
 					<div class="tg-chat-panel" style="border:1px solid var(--color-border);border-radius:14px;padding:14px;background:#fff;">
@@ -271,7 +278,8 @@
 		</div>
 	</main>
 
-	<script defer src="assets/js/mvc-live-tracking.js?v=20261216d"></script>
+	<script defer src="assets/vendor/leaflet/leaflet.js?v=20261217m"></script>
+	<script defer src="assets/js/mvc-live-tracking.js?v=20261217n"></script>
 	<script src="assets/js/vendor/gsap.min.js"></script>
 	<script>
 	(function () {

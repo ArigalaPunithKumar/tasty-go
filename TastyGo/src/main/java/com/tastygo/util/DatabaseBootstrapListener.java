@@ -214,6 +214,19 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 						+ "CONSTRAINT fk_delivery_chat_order FOREIGN KEY (order_id) REFERENCES FOOD_ORDER (order_id) ON UPDATE CASCADE ON DELETE CASCADE, "
 						+ "CONSTRAINT fk_delivery_chat_sender FOREIGN KEY (sender_user_id) REFERENCES USER_ACCOUNT (user_id) ON UPDATE CASCADE ON DELETE RESTRICT"
 						+ ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+
+				st.execute("CREATE TABLE IF NOT EXISTS PASSWORD_RESET_TOKEN ("
+						+ "token_id BIGINT NOT NULL AUTO_INCREMENT, "
+						+ "user_id BIGINT NOT NULL, "
+						+ "token_hash VARCHAR(128) NOT NULL, "
+						+ "expires_at DATETIME NOT NULL, "
+						+ "used_at DATETIME NULL, "
+						+ "created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, "
+						+ "PRIMARY KEY (token_id), "
+						+ "UNIQUE KEY uq_password_reset_hash (token_hash), "
+						+ "INDEX idx_password_reset_user (user_id), "
+						+ "CONSTRAINT fk_password_reset_user FOREIGN KEY (user_id) REFERENCES USER_ACCOUNT (user_id) ON UPDATE CASCADE ON DELETE CASCADE"
+						+ ") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 			}
 
 			addColumnIfMissing(con, "FOOD_ORDER", "delivery_agent_id", "BIGINT NULL AFTER customer_id");

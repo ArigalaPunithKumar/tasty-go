@@ -135,7 +135,7 @@ public class DBConnection {
 		return map;
 	}
 
-	private static String getConfig(String... keys) {
+	public static String getConfig(String... keys) {
 		for (String key : keys) {
 			String sysVal = trimOrNull(System.getProperty(key));
 			if (sysVal != null) {

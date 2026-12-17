@@ -49,6 +49,7 @@
 	<title>My Orders &amp; Live Tracking — TastyGo</title>
 	<link rel="stylesheet" href="assets/css/tokens.css?v=20261217m">
 	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
+	<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css?v=20261217m">
 </head>
 <body class="mvc-body">
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>
@@ -114,9 +115,17 @@
 						<!-- Live Route Map + Delivery Bike -->
 						<div>
 							<div style="border:1px solid var(--color-border);border-radius:16px;overflow:hidden;background:linear-gradient(180deg,#FFFBF6 0%,#F7EFE7 100%);padding:12px;">
-								<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+								<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
 									<span style="font-size:0.8rem;font-weight:700;color:#231A16;">Live Delivery Route</span>
-									<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-osm-toggle" style="font-size:0.76rem;padding:5px 10px;">Show Live Street Map</button>
+									<div style="display:flex;gap:6px;flex-wrap:wrap;">
+										<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-share-cust-gps" style="font-size:0.74rem;padding:5px 10px;">Share My Pin</button>
+										<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-map-recenter-btn" style="font-size:0.74rem;padding:5px 10px;">Recenter Map</button>
+										<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-osm-toggle" style="font-size:0.76rem;padding:5px 10px;">Hide Live Street Map</button>
+									</div>
+								</div>
+								<div class="tg-osm-frame-wrap" style="margin-bottom:10px;border-radius:14px;overflow:hidden;border:1px solid var(--color-border);background:#fff;">
+									<div class="tg-leaflet-map" style="width:100%;height:260px;display:block;"></div>
+									<div class="tg-map-empty-msg mvc-meta" hidden style="padding:12px;text-align:center;"></div>
 								</div>
 								<svg viewBox="0 0 640 240" style="width:100%;height:auto;display:block;" aria-label="Live delivery route map">
 									<path d="M0 60 H640 M0 120 H640 M0 180 H640 M120 0 V240 M280 0 V240 M440 0 V240 M560 0 V240"
@@ -158,10 +167,6 @@
 										<div class="tg-track-dropoff-text" style="font-size:0.84rem;margin-top:3px;"><%= HtmlUtil.esc(activeOrderToTrack.getDeliveryAddress()) %></div>
 									</div>
 								</div>
-							</div>
-
-							<div class="tg-osm-frame-wrap" hidden style="margin-top:12px;border-radius:16px;overflow:hidden;border:1px solid var(--color-border);">
-								<iframe class="tg-osm-frame" title="Live Delivery Street Map" style="width:100%;height:240px;border:0;display:block;"></iframe>
 							</div>
 						</div>
 
@@ -331,6 +336,7 @@
 		<% } %>
 	</main>
 
-	<script defer src="assets/js/mvc-live-tracking.js?v=20261216d"></script>
+	<script defer src="assets/vendor/leaflet/leaflet.js?v=20261217m"></script>
+	<script defer src="assets/js/mvc-live-tracking.js?v=20261217n"></script>
 </body>
 </html>

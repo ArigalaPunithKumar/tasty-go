@@ -8,6 +8,7 @@
 		return;
 	}
 	String error = (String) request.getAttribute("error");
+	String resetOk = request.getParameter("reset");
 %>
 <!DOCTYPE html>
 <html lang="en">
@@ -46,6 +47,8 @@
 
 				<% if (error != null) { %>
 					<div class="mvc-alert-error"><%= HtmlUtil.esc(error) %></div>
+				<% } else if ("success".equals(resetOk)) { %>
+					<div class="mvc-alert-success">Password updated! Sign in with your new password.</div>
 				<% } %>
 
 				<form action="login" method="post">
@@ -54,7 +57,10 @@
 						<input type="email" id="email" name="email" class="mvc-input" required placeholder="you@example.com">
 					</div>
 					<div class="mvc-form-group">
-						<label for="password" style="color:#9A2814;">Password</label>
+						<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+							<label for="password" style="color:#9A2814;margin-bottom:0;">Password</label>
+							<a href="forgot-password" style="font-size:0.84rem;font-weight:700;color:#D9381E;text-decoration:none;">Forgot Password?</a>
+						</div>
 						<input type="password" id="password" name="password" class="mvc-input" required placeholder="Enter password">
 					</div>
 					<button type="submit" class="mvc-btn mvc-auth-submit">Sign In &rarr;</button>

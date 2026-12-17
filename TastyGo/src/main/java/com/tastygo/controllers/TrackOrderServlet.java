@@ -127,6 +127,48 @@ public class TrackOrderServlet extends HttpServlet {
 		out.flush();
 	}
 
+	@Override
+	protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
+		HttpSession session = req.getSession(false);
+		User user = (session != null) ? (User) session.getAttribute("user") : null;
+		if (user == null) {
+			resp.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+			return;
+		}
+		String action = req.getParameter("action");
+		if (!"updateCustomerLocation".equalsIgnoreCase(action)) {
+			resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+			return;
+		}
+		int orderId;
+		double lat;
+		double lng;
+		try {
+			orderId = Integer.parseInt(req.getParameter("orderId"));
+			lat = Double.parseDouble(req.getParameter("lat"));
+			lng = Double.parseDouble(req.getParameter("lng"));
+		} catch (Exception e) {
+			resp.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+			return;
+		}
+
+		Order order = orderDAO.getOrder(orderId);
+		if (order == null || order.getCustomerId() != user.getUserId()) {
+			resp.setStatus(HttpServletResponse.SC_FORBIDDEN);
+			return;
+		}
+
+		String existingAddr = order.getDeliveryAddress() != null ? order.getDeliveryAddress() : "Bengaluru";
+		String baseAddr = existingAddr.replaceAll("\\s*\\|\\s*GPS:\\s*[0-9.-]+,\\s*[0-9.-]+", "").trim();
+		String updatedAddr = baseAddr + String.format(Locale.US, " | GPS: %.5f,%.5f", lat, lng);
+		if (updatedAddr.length() > 255) {
+			updatedAddr = String.format(Locale.US, "%s | GPS: %.5f,%.5f",
+					baseAddr.substring(0, Math.min(baseAddr.length(), 220)), lat, lng);
+		}
+		orderDAO.updateOrderDeliveryAddress(orderId, user.getUserId(), updatedAddr);
+		doGet(req, resp);
+	}
+
 	private double haversineKm(double lat1, double lng1, double lat2, double lng2) {
 		double r = 6371.0;
 		double dLat = Math.toRadians(lat2 - lat1);
