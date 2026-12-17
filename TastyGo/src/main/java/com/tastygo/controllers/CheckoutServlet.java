@@ -231,6 +231,16 @@ public class CheckoutServlet extends HttpServlet {
 		order.setStatus("PLACED");
 		order.setPaymentMode(paymentMode);
 		order.setDeliveryAddress(fullDeliveryAddress);
+		if (!liveCoords.isEmpty() && liveCoords.contains(",")) {
+			String[] parts = liveCoords.split(",");
+			if (parts.length == 2) {
+				try {
+					order.setCustomerLat(Double.parseDouble(parts[0].trim()));
+					order.setCustomerLng(Double.parseDouble(parts[1].trim()));
+				} catch (NumberFormatException ignored) {
+				}
+			}
+		}
 		order.setCookingRequests(cookingRequests);
 
 		String txRef = "TG-" + System.currentTimeMillis() + "-" + UUID.randomUUID().toString().substring(0, 6).toUpperCase();

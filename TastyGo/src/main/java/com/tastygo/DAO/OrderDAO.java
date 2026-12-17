@@ -32,7 +32,11 @@ public interface OrderDAO {
 
 	void updateOrderStatus(int orderId, String status);
 
+	boolean assignDeliveryAgent(int orderId, int deliveryAgentId);
+
 	boolean updateOrderDeliveryAddress(int orderId, int customerId, String deliveryAddress);
+
+	boolean updateOrderCustomerLocation(int orderId, int customerId, String deliveryAddress, double lat, double lng);
 
 	void deleteOrder(int orderId);
 }

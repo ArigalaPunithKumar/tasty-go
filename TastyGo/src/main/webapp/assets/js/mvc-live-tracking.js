@@ -36,6 +36,7 @@
       '@media (max-width: 640px) { .tg-leaflet-map { height: 215px; } }',
       '.tg-map-pin-bike { background: #231A16; border: 3px solid #F9D65C; border-radius: 50%; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; box-shadow: 0 6px 16px rgba(0,0,0,0.32); }',
       '.tg-map-pin-home { background: #168A5B; border: 3px solid #FFFFFF; color: #FFFFFF; font-weight: 800; font-size: 11px; border-radius: 999px; padding: 4px 10px; box-shadow: 0 6px 16px rgba(22,138,91,0.35); white-space: nowrap; }',
+      '.tg-map-pin-kitchen { background: #D9381E; border: 3px solid #FFFFFF; color: #FFFFFF; font-weight: 800; font-size: 11px; border-radius: 999px; padding: 4px 9px; box-shadow: 0 6px 16px rgba(217,56,30,0.35); white-space: nowrap; }',
       '.tg-map-pin-rider-tag { background: #D9381E; border: 2px solid #FFFFFF; color: #FFFFFF; font-weight: 700; font-size: 10px; border-radius: 999px; padding: 2px 7px; margin-top: 2px; white-space: nowrap; }',
       '@keyframes tgPulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.5; } }',
       '.tg-live-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #168A5B; margin-right: 6px; animation: tgPulseDot 1.6s infinite; }'
@@ -92,6 +93,38 @@
     return { x: x, y: y, deg: Math.max(-18, Math.min(18, deg)) };
   }
 
+  var geocodeCache = {};
+
+  function cleanAddressForGeocode(raw) {
+    if (!raw) return '';
+    return String(raw)
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/\|.*$/g, ' ')
+      .replace(/\(Near [^)]*\)/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function geocodeAddressOnce(rawAddress, callback) {
+    var cleaned = cleanAddressForGeocode(rawAddress);
+    if (!cleaned || cleaned.length < 4) return;
+    if (Object.prototype.hasOwnProperty.call(geocodeCache, cleaned)) {
+      if (geocodeCache[cleaned]) callback(geocodeCache[cleaned]);
+      return;
+    }
+    geocodeCache[cleaned] = null;
+    fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q=' + encodeURIComponent(cleaned))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (list) {
+        if (list && list.length && list[0].lat && list[0].lon) {
+          var coords = { lat: Number(list[0].lat), lng: Number(list[0].lon) };
+          geocodeCache[cleaned] = coords;
+          callback(coords);
+        }
+      })
+      .catch(function () {});
+  }
+
   function escapeHtml(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -132,6 +165,7 @@
     var mapEl = root.querySelector('.tg-leaflet-map');
     var mapEmptyMsg = root.querySelector('.tg-map-empty-msg');
     var shareCustPinBtn = root.querySelector('.tg-share-cust-gps');
+    var shareRiderPinBtn = root.querySelector('.tg-share-rider-gps');
     var recenterBtn = root.querySelector('.tg-map-recenter-btn');
     var minBtn = root.querySelector('.tg-track-min-btn');
     var maxBtn = root.querySelector('.tg-track-max-btn');
@@ -157,8 +191,13 @@
     var leafletMap = null;
     var riderMarker = null;
     var customerMarker = null;
+    var kitchenMarker = null;
     var routeLine = null;
     var mapFittedOnce = false;
+    var geocodedCustCoords = null;
+    var geocodedKitchenCoords = null;
+    var lastCustGeocodeAddr = '';
+    var lastKitchenGeocodeAddr = '';
 
     function resetUnreadBadges() {
       unreadCount = 0;
@@ -325,9 +364,18 @@
     function buildCustomerIcon(labelText) {
       return window.L.divIcon({
         className: 'tg-home-div-icon',
-        iconSize: [96, 28],
-        iconAnchor: [48, 14],
+        iconSize: [120, 28],
+        iconAnchor: [60, 14],
         html: '<div class="tg-map-pin-home">' + escapeHtml(labelText) + '</div>'
+      });
+    }
+
+    function buildKitchenIcon(labelText) {
+      return window.L.divIcon({
+        className: 'tg-kitchen-div-icon',
+        iconSize: [110, 28],
+        iconAnchor: [55, 14],
+        html: '<div class="tg-map-pin-kitchen">' + escapeHtml(labelText) + '</div>'
       });
     }
 
@@ -336,6 +384,7 @@
       var pts = [];
       if (riderMarker) pts.push(riderMarker.getLatLng());
       if (customerMarker) pts.push(customerMarker.getLatLng());
+      if (kitchenMarker) pts.push(kitchenMarker.getLatLng());
       if (!pts.length) return;
       if (pts.length === 1) {
         if (!mapFittedOnce || forceFit) {
@@ -343,7 +392,11 @@
           mapFittedOnce = true;
         }
       } else if (!mapFittedOnce || forceFit) {
-        leafletMap.fitBounds(window.L.latLngBounds(pts), { padding: [40, 40], maxZoom: 16 });
+        leafletMap.fitBounds(window.L.latLngBounds(pts), {
+          paddingTopLeft: [62, 46],
+          paddingBottomRight: [62, 64],
+          maxZoom: 15
+        });
         mapFittedOnce = true;
       }
     }
@@ -358,30 +411,85 @@
         return;
       }
 
-      var hasRider = Boolean(data.hasGps && data.lat != null && data.lng != null);
-      var hasCust = Boolean(data.hasCustomerGps && data.customerLat != null && data.customerLng != null);
+      if (!data.hasCustomerGps && data.deliveryAddress && data.deliveryAddress !== lastCustGeocodeAddr) {
+        lastCustGeocodeAddr = data.deliveryAddress;
+        geocodeAddressOnce(data.deliveryAddress, function (coords) {
+          geocodedCustCoords = coords;
+          mapFittedOnce = false;
+          if (latestTrackData) updateLeafletMap(latestTrackData);
+        });
+      }
+      if (!data.hasRestaurantGps && data.restaurantAddress && data.restaurantAddress !== lastKitchenGeocodeAddr) {
+        lastKitchenGeocodeAddr = data.restaurantAddress;
+        geocodeAddressOnce(data.restaurantAddress, function (coords) {
+          geocodedKitchenCoords = coords;
+          mapFittedOnce = false;
+          if (latestTrackData) updateLeafletMap(latestTrackData);
+        });
+      }
 
-      if (!hasRider && !hasCust) {
-        mapEl.hidden = true;
-        if (mapEmptyMsg) {
-          mapEmptyMsg.textContent = isRiderMap
-            ? 'Share your GPS location and ask customer for dropoff pin to view live street route.'
-            : 'Waiting for delivery partner GPS or click "Share My Pin" to view both pins on the live street map.';
-          mapEmptyMsg.hidden = false;
-        }
-        return;
+      var hasRider = Boolean(data.hasGps && data.lat != null && data.lng != null);
+      var custLatLng = null;
+      var custIsExactGps = false;
+      if (data.hasCustomerGps && data.customerLat != null && data.customerLng != null) {
+        custLatLng = [Number(data.customerLat), Number(data.customerLng)];
+        custIsExactGps = true;
+      } else if (geocodedCustCoords) {
+        custLatLng = [geocodedCustCoords.lat, geocodedCustCoords.lng];
+      }
+
+      var kitchenLatLng = null;
+      if (data.hasRestaurantGps && data.restaurantLat != null && data.restaurantLng != null) {
+        kitchenLatLng = [Number(data.restaurantLat), Number(data.restaurantLng)];
+      } else if (geocodedKitchenCoords) {
+        kitchenLatLng = [geocodedKitchenCoords.lat, geocodedKitchenCoords.lng];
       }
 
       mapEl.hidden = false;
-      if (mapEmptyMsg) mapEmptyMsg.hidden = true;
+      if (mapEmptyMsg) {
+        if (!hasRider && !custIsExactGps) {
+          mapEmptyMsg.textContent = isRiderMap
+            ? 'Showing address map. Click "Share Location" to broadcast your live bike GPS to the customer.'
+            : 'Showing street map. Click "Share My Pin" so your delivery partner can lock your exact GPS pin.';
+          mapEmptyMsg.hidden = false;
+        } else if (!hasRider) {
+          mapEmptyMsg.textContent = isRiderMap
+            ? 'Customer pin is visible on map. Click "Share Location" so customer sees your bike coming live.'
+            : 'Your dropoff pin is set. Waiting for delivery partner to share live GPS.';
+          mapEmptyMsg.hidden = false;
+        } else if (!custIsExactGps) {
+          mapEmptyMsg.textContent = isRiderMap
+            ? 'Your bike GPS is live. Showing customer street area (exact GPS pin appears once customer shares pin).'
+            : 'Rider bike is live on the map! Click "Share My Pin" to show your exact GPS pin to the rider.';
+          mapEmptyMsg.hidden = false;
+        } else {
+          mapEmptyMsg.hidden = true;
+        }
+      }
 
       if (!leafletMap) {
-        var initCenter = hasRider ? [Number(data.lat), Number(data.lng)] : [Number(data.customerLat), Number(data.customerLng)];
-        leafletMap = window.L.map(mapEl, { zoomControl: true }).setView(initCenter, 14);
+        var initCenter = hasRider ? [Number(data.lat), Number(data.lng)]
+          : (custLatLng || kitchenLatLng || [12.9716, 77.5946]);
+        var initZoom = (hasRider || custLatLng || kitchenLatLng) ? 14 : 12;
+        leafletMap = window.L.map(mapEl, { zoomControl: true }).setView(initCenter, initZoom);
         window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
           attribution: '&copy; OpenStreetMap'
         }).addTo(leafletMap);
+      }
+
+      if (kitchenLatLng) {
+        var kLabel = data.restaurantName ? ('Kitchen: ' + data.restaurantName.split(' ')[0]) : 'Kitchen';
+        if (!kitchenMarker) {
+          kitchenMarker = window.L.marker(kitchenLatLng, { icon: buildKitchenIcon(kLabel) }).addTo(leafletMap);
+        } else {
+          kitchenMarker.setLatLng(kitchenLatLng);
+          kitchenMarker.setIcon(buildKitchenIcon(kLabel));
+        }
+        kitchenMarker.bindPopup('<strong>Pickup: ' + escapeHtml(data.restaurantName || 'Kitchen') + '</strong><br>' + escapeHtml(data.restaurantAddress || ''));
+      } else if (kitchenMarker) {
+        leafletMap.removeLayer(kitchenMarker);
+        kitchenMarker = null;
       }
 
       if (hasRider) {
@@ -393,19 +501,20 @@
           riderMarker.setLatLng(rLatLng);
           riderMarker.setIcon(buildBikeIcon(rLabel));
         }
-        riderMarker.bindPopup('<strong>' + escapeHtml(data.riderName || 'Delivery Partner') + '</strong><br>Live GPS Location');
+        riderMarker.bindPopup('<strong>' + escapeHtml(data.riderName || 'Delivery Partner') + '</strong><br>Live Bike GPS Location');
       } else if (riderMarker) {
         leafletMap.removeLayer(riderMarker);
         riderMarker = null;
       }
 
-      if (hasCust) {
-        var cLatLng = [Number(data.customerLat), Number(data.customerLng)];
-        var cLabel = isRiderMap ? 'Customer Dropoff' : 'Your Location';
+      if (custLatLng) {
+        var cLabel = isRiderMap
+          ? (custIsExactGps ? 'Customer (Live Pin)' : 'Customer Area')
+          : (custIsExactGps ? 'Your Live Pin' : 'Dropoff Area');
         if (!customerMarker) {
-          customerMarker = window.L.marker(cLatLng, { icon: buildCustomerIcon(cLabel) }).addTo(leafletMap);
+          customerMarker = window.L.marker(custLatLng, { icon: buildCustomerIcon(cLabel) }).addTo(leafletMap);
         } else {
-          customerMarker.setLatLng(cLatLng);
+          customerMarker.setLatLng(custLatLng);
           customerMarker.setIcon(buildCustomerIcon(cLabel));
         }
         customerMarker.bindPopup('<strong>' + escapeHtml(cLabel) + '</strong><br>' + escapeHtml(data.deliveryAddress || ''));
@@ -414,11 +523,8 @@
         customerMarker = null;
       }
 
-      if (hasRider && hasCust) {
-        var linePts = [
-          [Number(data.lat), Number(data.lng)],
-          [Number(data.customerLat), Number(data.customerLng)]
-        ];
+      if (hasRider && custLatLng) {
+        var linePts = [[Number(data.lat), Number(data.lng)], custLatLng];
         if (!routeLine) {
           routeLine = window.L.polyline(linePts, {
             color: '#D9381E',
@@ -428,6 +534,18 @@
           }).addTo(leafletMap);
         } else {
           routeLine.setLatLngs(linePts);
+        }
+      } else if (kitchenLatLng && custLatLng) {
+        var kLinePts = [kitchenLatLng, custLatLng];
+        if (!routeLine) {
+          routeLine = window.L.polyline(kLinePts, {
+            color: '#F47A20',
+            weight: 3,
+            dashArray: '6, 8',
+            opacity: 0.85
+          }).addTo(leafletMap);
+        } else {
+          routeLine.setLatLngs(kLinePts);
         }
       } else if (routeLine) {
         leafletMap.removeLayer(routeLine);
@@ -560,6 +678,16 @@
           },
           { enableHighAccuracy: true, timeout: 10000 }
         );
+      });
+    }
+
+    if (shareRiderPinBtn) {
+      shareRiderPinBtn.addEventListener('click', function () {
+        var globalBtn = document.getElementById('rider-share-gps-btn');
+        if (globalBtn) {
+          globalBtn.click();
+          setTimeout(pollTrack, 1200);
+        }
       });
     }
 

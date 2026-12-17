@@ -48,12 +48,31 @@
 		if ("RestaurantOwner".equalsIgnoreCase(t.getRaisedByRole())) restaurantTickets++;
 		else customerTickets++;
 	}
-	int customerUsers = 0, partnerUsers = 0, deliveryUsers = 0;
+	int customerUsers = 0, partnerUsers = 0, deliveryUsers = 0, onlineDeliveryUsers = 0;
+	int placedCount = 0, prepCount = 0, transitCount = 0, refundCancelCount = 0;
+	double onlinePaidRevenue = 0.0, codRevenue = 0.0;
+	java.util.List<User> riderUsers = new java.util.ArrayList<>();
 	for (User u : users) {
 		if ("RestaurantOwner".equalsIgnoreCase(u.getRole())) partnerUsers++;
-		else if ("DeliveryAgent".equalsIgnoreCase(u.getRole())) deliveryUsers++;
-		else if (!"Admin".equalsIgnoreCase(u.getRole())) customerUsers++;
+		else if ("DeliveryAgent".equalsIgnoreCase(u.getRole())) {
+			deliveryUsers++;
+			if (u.isOnline()) onlineDeliveryUsers++;
+			riderUsers.add(u);
+		} else if (!"Admin".equalsIgnoreCase(u.getRole())) customerUsers++;
 	}
+	for (Order o : orders) {
+		String st = o.getStatus() != null ? o.getStatus().toUpperCase() : "PLACED";
+		if ("CANCELLED".equals(st) || "REFUNDED".equals(st)) {
+			refundCancelCount++;
+		} else {
+			if ("COD".equalsIgnoreCase(o.getPaymentMode())) codRevenue += o.getTotalAmount();
+			else onlinePaidRevenue += o.getTotalAmount();
+			if ("PLACED".equals(st) || "ACCEPTED".equals(st)) placedCount++;
+			else if ("PREPARING".equals(st) || "READY".equals(st)) prepCount++;
+			else if ("PICKED_UP".equals(st) || "ON_THE_WAY".equals(st)) transitCount++;
+		}
+	}
+	String adminNotice = (String) request.getAttribute("adminNotice");
 %>
 <!DOCTYPE html>
 <html lang="en">
@@ -61,11 +80,12 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Admin Console — TastyGo</title>
-	<link rel="stylesheet" href="assets/css/tokens.css?v=20261217m">
-	<link rel="stylesheet" href="assets/css/base.css?v=20261217m">
-	<link rel="stylesheet" href="assets/css/components.css?v=20261217m">
-	<link rel="stylesheet" href="assets/css/dashboards.css?v=20261217m">
-	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/tokens.css?v=20261217p">
+	<link rel="stylesheet" href="assets/css/base.css?v=20261217p">
+	<link rel="stylesheet" href="assets/css/components.css?v=20261217p">
+	<link rel="stylesheet" href="assets/css/dashboards.css?v=20261217p">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217p">
+	<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css?v=20261217p">
 </head>
 <body class="mvc-body">
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>
@@ -83,6 +103,10 @@
 				<nav class="portal-nav-list" aria-label="Admin Navigation">
 					<a href="admin-dashboard?section=overview" class="portal-nav-btn <%= "overview".equals(activeSection) ? "active" : "" %>">
 						<span>Analytics Overview</span>
+					</a>
+					<a href="admin-dashboard?section=fleet" class="portal-nav-btn <%= "fleet".equals(activeSection) ? "active" : "" %>">
+						<span>Live Fleet &amp; Riders</span>
+						<span class="portal-nav-count"><%= onlineDeliveryUsers %>/<%= deliveryUsers %></span>
 					</a>
 					<a href="admin-dashboard?section=tickets" class="portal-nav-btn <%= "tickets".equals(activeSection) ? "active" : "" %>">
 						<span>Support Tickets</span>
@@ -115,6 +139,12 @@
 
 			<!-- Main Admin Workspace -->
 			<main class="portal-main">
+				<% if (adminNotice != null) { %>
+					<div class="mvc-panel" style="padding:12px 16px;border-left:4px solid #168A5B;background:#E9F7F1;color:#116944;font-weight:600;">
+						<%= HtmlUtil.esc(adminNotice) %>
+					</div>
+				<% } %>
+
 				<% if ("overview".equals(activeSection)) { %>
 					<!-- KPI Summary Row -->
 					<div class="kpi-grid">
@@ -200,6 +230,108 @@
 							</div>
 						</div>
 					</div>
+
+					<!-- Platform Analytics: Order Status Pipeline & Payment Mix -->
+					<div class="chart-card">
+						<div class="portal-section-header">
+							<div>
+								<h2 class="mvc-card-title" style="margin:0;">Order Pipeline &amp; Payment Mix</h2>
+								<p class="mvc-meta">Live breakdown across <%= orders.size() %> platform orders &bull; Online: &#8377;<%= String.format("%.0f", onlinePaidRevenue) %> &bull; COD: &#8377;<%= String.format("%.0f", codRevenue) %></p>
+							</div>
+							<a href="admin-dashboard?section=fleet" class="mvc-btn mvc-btn-primary mvc-btn-sm">Open Live Fleet Map &rarr;</a>
+						</div>
+						<%
+							int totalOrdSafe = Math.max(1, orders.size());
+							int pctPlaced = (int) Math.round(placedCount * 100.0 / totalOrdSafe);
+							int pctPrep = (int) Math.round(prepCount * 100.0 / totalOrdSafe);
+							int pctTransit = (int) Math.round(transitCount * 100.0 / totalOrdSafe);
+							int pctDone = (int) Math.round(deliveredCount * 100.0 / totalOrdSafe);
+							int pctRefund = (int) Math.round(refundCancelCount * 100.0 / totalOrdSafe);
+						%>
+						<div class="tg-bar-list">
+							<div class="tg-bar-row"><strong>Placed</strong><div class="tg-bar-track"><div class="tg-bar-fill" style="width:<%= pctPlaced %>%;background:#F47A20;"></div></div><span><%= placedCount %></span></div>
+							<div class="tg-bar-row"><strong>Kitchen Prep</strong><div class="tg-bar-track"><div class="tg-bar-fill" style="width:<%= pctPrep %>%;background:#D9381E;"></div></div><span><%= prepCount %></span></div>
+							<div class="tg-bar-row"><strong>On The Way</strong><div class="tg-bar-track"><div class="tg-bar-fill" style="width:<%= pctTransit %>%;background:#2563EB;"></div></div><span><%= transitCount %></span></div>
+							<div class="tg-bar-row"><strong>Delivered</strong><div class="tg-bar-track"><div class="tg-bar-fill" style="width:<%= pctDone %>%;background:#168A5B;"></div></div><span><%= deliveredCount %></span></div>
+							<div class="tg-bar-row"><strong>Cancelled</strong><div class="tg-bar-track"><div class="tg-bar-fill" style="width:<%= pctRefund %>%;background:#7C6E66;"></div></div><span><%= refundCancelCount %></span></div>
+						</div>
+					</div>
+				<% } %>
+
+				<% if ("fleet".equals(activeSection)) { %>
+					<section class="mvc-panel">
+						<div class="portal-section-header">
+							<div>
+								<h1 class="mvc-title" style="margin:0;">Live Fleet &amp; Delivery Partners (<%= onlineDeliveryUsers %> Online)</h1>
+								<p class="mvc-subtitle">Real-time rider GPS coordinates, active dropoff destinations, and fleet duty controls.</p>
+							</div>
+							<a href="admin-dashboard?section=fleet" class="mvc-btn mvc-btn-outline mvc-btn-sm">Refresh Fleet Map</a>
+						</div>
+						<div id="admin-fleet-map" class="tg-fleet-map" style="margin-bottom:16px;"></div>
+						<div id="admin-fleet-empty" class="mvc-meta" hidden style="margin-bottom:12px;">No rider or active delivery GPS coordinates recorded yet.</div>
+
+						<div class="table-wrap">
+							<table class="data-table">
+								<thead>
+									<tr>
+										<th>Rider</th>
+										<th>Hub &amp; Contact</th>
+										<th>Live GPS</th>
+										<th>Deliveries &amp; COD</th>
+										<th>Duty</th>
+										<th>Control</th>
+									</tr>
+								</thead>
+								<tbody>
+									<% for (User r : riderUsers) {
+										int rActive = 0, rDone = 0;
+										double rCod = 0.0;
+										for (Order o : orders) {
+											if (o.getDeliveryAgentId() != null && o.getDeliveryAgentId().intValue() == r.getUserId()) {
+												if ("DELIVERED".equalsIgnoreCase(o.getStatus())) {
+													rDone++;
+													if ("COD".equalsIgnoreCase(o.getPaymentMode())) rCod += o.getTotalAmount();
+												} else if (!"CANCELLED".equalsIgnoreCase(o.getStatus()) && !"REFUNDED".equalsIgnoreCase(o.getStatus())) {
+													rActive++;
+												}
+											}
+										}
+									%>
+										<tr>
+											<td>
+												<strong><%= HtmlUtil.esc(r.getFullName()) %></strong>
+												<div class="mvc-meta">#<%= r.getUserId() %> &bull; <%= HtmlUtil.esc(r.getEmail()) %></div>
+											</td>
+											<td>
+												<div><%= HtmlUtil.esc(r.getPhone() != null ? r.getPhone() : "N/A") %></div>
+												<div class="mvc-meta"><%= HtmlUtil.esc(r.getAddress() != null ? r.getAddress() : "Bengaluru") %></div>
+											</td>
+											<td>
+												<% if (r.getCurrentLat() != null && r.getCurrentLng() != null) { %>
+													<span class="mvc-pill mvc-badge-success"><%= String.format(java.util.Locale.US, "%.4f, %.4f", r.getCurrentLat(), r.getCurrentLng()) %></span>
+												<% } else { %>
+													<span class="mvc-meta">No GPS ping yet</span>
+												<% } %>
+											</td>
+											<td>
+												<div><%= rActive %> active &bull; <%= rDone %> delivered</div>
+												<div class="mvc-meta">COD Held: &#8377;<%= String.format("%.0f", rCod) %></div>
+											</td>
+											<td><span class="mvc-pill <%= r.isOnline() ? "mvc-badge-success" : "mvc-badge-danger" %>"><%= r.isOnline() ? "ONLINE" : "OFFLINE" %></span></td>
+											<td>
+												<form action="admin-dashboard" method="post">
+													<input type="hidden" name="action" value="toggleRiderDuty">
+													<input type="hidden" name="section" value="fleet">
+													<input type="hidden" name="riderId" value="<%= r.getUserId() %>">
+													<button type="submit" class="mvc-btn mvc-btn-outline mvc-btn-sm"><%= r.isOnline() ? "Set Offline" : "Set Online" %></button>
+												</form>
+											</td>
+										</tr>
+									<% } %>
+								</tbody>
+							</table>
+						</div>
+					</section>
 				<% } %>
 
 				<% if ("tickets".equals(activeSection)) { %>
@@ -298,8 +430,12 @@
 							</div>
 						</div>
 
+						<div class="tg-portal-toolbar">
+							<input type="search" class="mvc-input tg-table-search" data-target-table="#admin-users-table" placeholder="Search users by name, email, phone..." style="max-width:340px;">
+						</div>
+
 						<div class="table-wrap">
-							<table class="data-table">
+							<table id="admin-users-table" class="data-table">
 								<thead>
 									<tr>
 										<th>ID</th>
@@ -383,8 +519,8 @@
 								<input type="number" name="deliveryTime" class="mvc-input" value="28" min="10">
 							</div>
 							<div class="mvc-form-group">
-								<label>Cover Image URL</label>
-								<input type="text" name="imagePath" class="mvc-input" placeholder="https://... (direct image URL)" value="https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg">
+								<label>Cover Image URL (leave blank to auto-match cuisine)</label>
+								<input type="text" name="imagePath" class="mvc-input" placeholder="Leave blank for automatic cuisine image or paste https://...">
 							</div>
 							<div>
 								<button type="submit" class="mvc-btn mvc-btn-primary" style="width:100%;height:42px;">+ Add Restaurant</button>
@@ -398,9 +534,17 @@
 								<h2 class="mvc-title" style="margin:0;font-size:1.35rem;">Partner Kitchens (<%= restaurants.size() %>)</h2>
 								<p class="mvc-subtitle">Full-width directory with live cover image preview, path editor, and approval status.</p>
 							</div>
+							<form action="admin-dashboard" method="post">
+								<input type="hidden" name="action" value="syncCatalogImages">
+								<input type="hidden" name="section" value="restaurants">
+								<button type="submit" class="mvc-btn mvc-btn-outline mvc-btn-sm">Auto-Match Cuisine Images</button>
+							</form>
+						</div>
+						<div class="tg-portal-toolbar">
+							<input type="search" class="mvc-input tg-table-search" data-target-table="#admin-restaurants-table" placeholder="Filter kitchens by name or cuisine..." style="max-width:340px;">
 						</div>
 						<div class="table-wrap">
-							<table class="data-table">
+							<table id="admin-restaurants-table" class="data-table">
 								<thead>
 									<tr>
 										<th style="width:72px;">Preview</th>
@@ -452,17 +596,18 @@
 						<div class="portal-section-header">
 							<div>
 								<h1 class="mvc-title" style="margin:0;">Platform Orders &amp; Refund Control (<%= orders.size() %>)</h1>
-								<p class="mvc-subtitle">Live view across all kitchens and customers with status/refund overrides.</p>
+								<p class="mvc-subtitle">Live view across all kitchens and customers with rider dispatch &amp; status/refund overrides.</p>
 							</div>
+							<input type="search" class="mvc-input tg-table-search" data-target-table="#admin-orders-table" placeholder="Search order ID, customer, kitchen..." style="max-width:300px;">
 						</div>
 						<div class="table-wrap">
-							<table class="data-table">
+							<table id="admin-orders-table" class="data-table">
 								<thead>
 									<tr>
 										<th>Order ID</th>
 										<th>Customer &amp; Kitchen</th>
 										<th>Items &amp; Total</th>
-										<th>Payment</th>
+										<th>Dispatch Rider</th>
 										<th>Status</th>
 										<th>Admin Action</th>
 									</tr>
@@ -472,7 +617,10 @@
 										List<OrderItem> oItems = orderItemsMap != null ? orderItemsMap.get(o.getOrderId()) : null;
 									%>
 										<tr>
-											<td><strong>#<%= o.getOrderId() %></strong></td>
+											<td>
+												<strong>#<%= o.getOrderId() %></strong>
+												<div class="mvc-meta"><%= HtmlUtil.esc(o.getPaymentMode()) %></div>
+											</td>
 											<td>
 												<div style="font-weight:700;"><%= HtmlUtil.esc(o.getCustomerName() != null ? o.getCustomerName() : "Customer #" + o.getCustomerId()) %></div>
 												<div class="mvc-meta"><%= HtmlUtil.esc(o.getRestaurantName() != null ? o.getRestaurantName() : "Kitchen #" + o.getRestaurantId()) %></div>
@@ -483,7 +631,22 @@
 													<div class="mvc-meta"><%= oItems.size() %> dish(es)</div>
 												<% } %>
 											</td>
-											<td><%= HtmlUtil.esc(o.getPaymentMode()) %></td>
+											<td>
+												<form action="admin-dashboard" method="post" style="display:flex;gap:6px;align-items:center;">
+													<input type="hidden" name="action" value="assignOrderAgent">
+													<input type="hidden" name="section" value="orders">
+													<input type="hidden" name="orderId" value="<%= o.getOrderId() %>">
+													<select name="deliveryAgentId" class="mvc-select" style="max-width:155px;padding:6px 8px;">
+														<option value="0">Unassigned</option>
+														<% for (User r : riderUsers) { %>
+															<option value="<%= r.getUserId() %>" <%= (o.getDeliveryAgentId() != null && o.getDeliveryAgentId().intValue() == r.getUserId()) ? "selected" : "" %>>
+																<%= HtmlUtil.esc(r.getFullName()) %> <%= r.isOnline() ? "" : "(Off)" %>
+															</option>
+														<% } %>
+													</select>
+													<button type="submit" class="mvc-btn mvc-btn-outline mvc-btn-sm">Assign</button>
+												</form>
+											</td>
 											<td><span class="mvc-pill"><%= HtmlUtil.esc(o.getStatus()) %></span></td>
 											<td>
 												<form action="admin-dashboard" method="post" style="display:flex;gap:6px;align-items:center;">
@@ -549,5 +712,86 @@
 			</main>
 		</div>
 	</div>
+
+	<script defer src="assets/vendor/leaflet/leaflet.js?v=20261217p"></script>
+	<script>
+	document.addEventListener('DOMContentLoaded', function () {
+		// Table instant search filters
+		Array.prototype.forEach.call(document.querySelectorAll('.tg-table-search'), function (inp) {
+			inp.addEventListener('input', function () {
+				var q = (inp.value || '').trim().toLowerCase();
+				var tbl = document.querySelector(inp.getAttribute('data-target-table'));
+				if (!tbl) return;
+				Array.prototype.forEach.call(tbl.querySelectorAll('tbody tr'), function (tr) {
+					var text = (tr.textContent || '').toLowerCase();
+					tr.style.display = (!q || text.indexOf(q) !== -1) ? '' : 'none';
+				});
+			});
+		});
+
+		// Admin Live Fleet Map
+		var mapEl = document.getElementById('admin-fleet-map');
+		if (mapEl && typeof window.L !== 'undefined') {
+			var riders = [
+				<% boolean firstR = true;
+				for (User r : riderUsers) {
+					if (r.getCurrentLat() != null && r.getCurrentLng() != null) {
+						if (!firstR) out.print(",");
+						firstR = false; %>
+				{ name: "<%= HtmlUtil.esc(r.getFullName()).replace("\"", "\\\"") %>", lat: <%= r.getCurrentLat() %>, lng: <%= r.getCurrentLng() %>, online: <%= r.isOnline() %> }
+				<% } } %>
+			];
+			var activeDrops = [
+				<% boolean firstD = true;
+				for (Order o : orders) {
+					String st = o.getStatus() != null ? o.getStatus().toUpperCase() : "";
+					if (!"DELIVERED".equals(st) && !"CANCELLED".equals(st) && !"REFUNDED".equals(st)
+						&& o.getCustomerLat() != null && o.getCustomerLng() != null) {
+						if (!firstD) out.print(",");
+						firstD = false; %>
+				{ id: <%= o.getOrderId() %>, lat: <%= o.getCustomerLat() %>, lng: <%= o.getCustomerLng() %>, status: "<%= HtmlUtil.esc(st) %>" }
+				<% } } %>
+			];
+			var fleetMap = window.L.map(mapEl).setView([12.9716, 77.5946], 12);
+			window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+				maxZoom: 19,
+				attribution: '&copy; OpenStreetMap'
+			}).addTo(fleetMap);
+			var pts = [];
+			riders.forEach(function (r) {
+				pts.push([r.lat, r.lng]);
+				var rBadge = window.L.divIcon({
+					className: 'tg-fleet-bike-icon',
+					iconSize: [110, 32],
+					iconAnchor: [55, 16],
+					html: '<div style="display:inline-flex;align-items:center;gap:5px;background:#231A16;color:#fff;border:2px solid #F9D65C;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.28);">'
+						+ '<span style="width:8px;height:8px;border-radius:50%;background:' + (r.online ? '#168A5B' : '#D9381E') + ';"></span>'
+						+ r.name.split(' ')[0] + ' (Bike)</div>'
+				});
+				window.L.marker([r.lat, r.lng], { icon: rBadge }).addTo(fleetMap)
+					.bindPopup('<strong>Rider: ' + r.name + '</strong><br>' + (r.online ? 'ONLINE' : 'OFFLINE'));
+			});
+			activeDrops.forEach(function (d) {
+				pts.push([d.lat, d.lng]);
+				var cBadge = window.L.divIcon({
+					className: 'tg-fleet-drop-icon',
+					iconSize: [110, 26],
+					iconAnchor: [55, 13],
+					html: '<div style="background:#168A5B;color:#fff;border:2px solid #fff;border-radius:999px;padding:3px 9px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 4px 12px rgba(22,138,91,0.3);">Order #' + d.id + '</div>'
+				});
+				window.L.marker([d.lat, d.lng], { icon: cBadge })
+					.addTo(fleetMap).bindPopup('<strong>Order #' + d.id + '</strong> (' + d.status + ')');
+			});
+			if (pts.length === 1) {
+				fleetMap.setView(pts[0], 14);
+			} else if (pts.length > 1) {
+				fleetMap.fitBounds(window.L.latLngBounds(pts), { paddingTopLeft: [52, 40], paddingBottomRight: [52, 52], maxZoom: 15 });
+			} else {
+				var emptyEl = document.getElementById('admin-fleet-empty');
+				if (emptyEl) emptyEl.hidden = false;
+			}
+		}
+	});
+	</script>
 </body>
 </html>

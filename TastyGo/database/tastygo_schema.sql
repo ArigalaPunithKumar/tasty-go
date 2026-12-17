@@ -140,6 +140,8 @@ CREATE TABLE IF NOT EXISTS FOOD_ORDER (
     status VARCHAR(40) NOT NULL DEFAULT 'PLACED',
     payment_mode VARCHAR(40) NOT NULL DEFAULT 'UPI',
     delivery_address VARCHAR(255) NOT NULL DEFAULT 'Bengaluru',
+    customer_lat DOUBLE NULL,
+    customer_lng DOUBLE NULL,
     cooking_requests VARCHAR(255) NULL,
     PRIMARY KEY (order_id),
     INDEX idx_food_order_customer (customer_id),

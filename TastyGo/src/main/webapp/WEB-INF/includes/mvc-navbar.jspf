@@ -39,7 +39,7 @@
 					<a href="partner-dashboard" class="mvc-nav-link mvc-desktop-only">Partner Portal</a>
 					<span class="mvc-pill mvc-desktop-only"><%= HtmlUtil.esc(navUser.getFullName()) %></span>
 				<% } else if ("delivery-dashboard".equals(operationalPortal)) { %>
-					<a href="delivery-dashboard" class="mvc-nav-link">Delivery Portal</a>
+					<a href="delivery-dashboard" class="mvc-nav-link mvc-desktop-only">Delivery Portal</a>
 					<a href="delivery-dashboard?section=profile" class="mvc-nav-link mvc-desktop-only">My Profile (<%= HtmlUtil.esc(navUser.getFullName()) %>)</a>
 				<% } %>
 				<a href="logout" class="mvc-btn mvc-btn-outline mvc-btn-sm js-confirm-logout">Logout</a>
@@ -81,6 +81,67 @@
 	<a href="<%= navUser != null ? "profile" : "login.jsp" %>" class="tg-mb-item">
 		<span class="tg-mb-icon" aria-hidden="true">&#128100;</span>
 		<span><%= navUser != null ? "Profile" : "Login" %></span>
+	</a>
+</nav>
+<% } else if ("admin-dashboard".equals(operationalPortal)) { %>
+<nav class="tg-mobile-bottom-nav" aria-label="Admin Mobile Navigation">
+	<a href="admin-dashboard?section=overview" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128202;</span>
+		<span>Overview</span>
+	</a>
+	<a href="admin-dashboard?section=fleet" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128757;</span>
+		<span>Fleet</span>
+	</a>
+	<a href="admin-dashboard?section=tickets" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#127915;</span>
+		<span>Tickets</span>
+	</a>
+	<a href="admin-dashboard?section=restaurants" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#127869;</span>
+		<span>Kitchens</span>
+	</a>
+	<a href="admin-dashboard?section=orders" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128230;</span>
+		<span>Orders</span>
+	</a>
+</nav>
+<% } else if ("delivery-dashboard".equals(operationalPortal)) { %>
+<nav class="tg-mobile-bottom-nav" style="grid-template-columns:repeat(4,minmax(0,1fr));" aria-label="Delivery Mobile Navigation">
+	<a href="delivery-dashboard?section=active" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128757;</span>
+		<span>Queue</span>
+	</a>
+	<a href="delivery-dashboard?section=earnings" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128176;</span>
+		<span>Earnings</span>
+	</a>
+	<a href="delivery-dashboard?section=history" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128230;</span>
+		<span>History</span>
+	</a>
+	<a href="delivery-dashboard?section=profile" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128100;</span>
+		<span>Profile</span>
+	</a>
+</nav>
+<% } else if ("partner-dashboard".equals(operationalPortal)) { %>
+<nav class="tg-mobile-bottom-nav" style="grid-template-columns:repeat(4,minmax(0,1fr));" aria-label="Partner Mobile Navigation">
+	<a href="partner-dashboard?section=overview" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128200;</span>
+		<span>Sales</span>
+	</a>
+	<a href="partner-dashboard?section=orders" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128230;</span>
+		<span>Orders</span>
+	</a>
+	<a href="partner-dashboard?section=menu" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#127869;</span>
+		<span>Menu</span>
+	</a>
+	<a href="partner-dashboard?section=tickets" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128172;</span>
+		<span>Tickets</span>
 	</a>
 </nav>
 <% } %>

@@ -230,6 +230,10 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 			}
 
 			addColumnIfMissing(con, "FOOD_ORDER", "delivery_agent_id", "BIGINT NULL AFTER customer_id");
+			addColumnIfMissing(con, "FOOD_ORDER", "customer_lat", "DOUBLE NULL AFTER delivery_address");
+			addColumnIfMissing(con, "FOOD_ORDER", "customer_lng", "DOUBLE NULL AFTER customer_lat");
+			addColumnIfMissing(con, "RESTAURANT", "lat", "DOUBLE NULL AFTER address");
+			addColumnIfMissing(con, "RESTAURANT", "lng", "DOUBLE NULL AFTER lat");
 			addColumnIfMissing(con, "ORDER_ITEM", "cooking_request", "VARCHAR(255) NULL AFTER item_total");
 			addColumnIfMissing(con, "SUPPORT_TICKET", "raised_by_role", "VARCHAR(30) NOT NULL DEFAULT 'Customer' AFTER customer_id");
 			addColumnIfMissing(con, "SUPPORT_TICKET", "restaurant_id", "BIGINT NULL AFTER raised_by_role");
@@ -238,8 +242,7 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 			widenImagePathColumn(con, "RESTAURANT");
 			widenImagePathColumn(con, "MENU_ITEM");
 			seedInitialCatalogIfEmpty(con);
-			assignDistinctRestaurantImages(con);
-			syncMatchingMenuItemImagesAndDescriptions(con);
+			syncAllCatalogImages(con);
 			return "OK";
 		} catch (SQLException e) {
 			return e.getMessage();
@@ -333,6 +336,11 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 		}
 	}
 
+	public static void syncAllCatalogImages(Connection con) throws SQLException {
+		assignDistinctRestaurantImages(con);
+		syncMatchingMenuItemImagesAndDescriptions(con);
+	}
+
 	private static void assignDistinctRestaurantImages(Connection con) throws SQLException {
 		List<String> southIndianPool = Arrays.asList(
 				"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Masala_Dosa_2023.jpg/960px-Masala_Dosa_2023.jpg",
@@ -361,28 +369,12 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 		);
 		List<String> pizzaPool = Arrays.asList(
 				"https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Pizza-3007395.jpg/960px-Pizza-3007395.jpg",
+				"https://www.themealdb.com/images/media/meals/x0lk931587671540.jpg",
 				"https://www.themealdb.com/images/media/meals/lrfdwz1764438393.jpg"
 		);
 		List<String> burgerPool = Arrays.asList(
 				"https://www.themealdb.com/images/media/meals/44bzep1761848278.jpg",
 				"https://www.themealdb.com/images/media/meals/lgmnff1763789847.jpg"
-		);
-		List<String> allPool = Arrays.asList(
-				"https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Masala_Dosa_2023.jpg/960px-Masala_Dosa_2023.jpg",
-				"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Hyderabadi_Chicken_Biryani.jpg/960px-Hyderabadi_Chicken_Biryani.jpg",
-				"https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg",
-				"https://upload.wikimedia.org/wikipedia/commons/e/e1/Chickentandoori.jpg",
-				"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg/960px-Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg",
-				"https://www.themealdb.com/images/media/meals/wyxwsp1486979827.jpg",
-				"https://www.themealdb.com/images/media/meals/er4d081765186828.jpg",
-				"https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Shahi_panner.jpg/960px-Shahi_panner.jpg",
-				"https://www.themealdb.com/images/media/meals/xxpqsy1511452222.jpg",
-				"https://www.themealdb.com/images/media/meals/qptpvt1487339892.jpg",
-				"https://www.themealdb.com/images/media/meals/wuxrtu1483564410.jpg",
-				"https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Pizza-3007395.jpg/960px-Pizza-3007395.jpg",
-				"https://www.themealdb.com/images/media/meals/44bzep1761848278.jpg",
-				"https://www.themealdb.com/images/media/meals/sstssx1487349585.jpg",
-				"https://upload.wikimedia.org/wikipedia/commons/c/c1/Gulab-jamun-wallpaper-1.jpg"
 		);
 
 		List<Object[]> rows = new ArrayList<>();
@@ -410,36 +402,44 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 				String cuisine = ((String) row[2] != null ? (String) row[2] : "").toLowerCase();
 				String img = (String) row[3];
 				String text = name + " " + cuisine;
+				boolean isPizzaPlace = text.contains("pizza") || text.contains("italian");
+				boolean isBurgerPlace = text.contains("burger") || text.contains("smash");
+				boolean isSouthIndianPlace = text.contains("south indian") || text.contains("dosa") || text.contains("idli") || text.contains("ruchis");
 				boolean isBiryaniPlace = text.contains("biryani") || text.contains("biriyani") || text.contains("hyderabadi") || text.contains("paradise") || text.contains("aromas");
-				boolean biryaniMismatch = isBiryaniPlace && img != null && !biryaniPool.contains(img);
-
-				boolean needsDirectUrl = (img == null || img.trim().isEmpty() || img.startsWith("assets/") || seenAssigned.contains(img) || biryaniMismatch);
-				if (!needsDirectUrl) {
-					seenAssigned.add(img);
-					continue;
-				}
+				boolean isAndhraPlace = text.contains("andhra") || text.contains("nagarjuna") || text.contains("shanmukha");
 
 				List<String> preferred;
-				if (text.contains("pizza") || text.contains("italian")) {
+				if (isPizzaPlace) {
 					preferred = pizzaPool;
-				} else if (text.contains("burger") || text.contains("smash")) {
+				} else if (isBurgerPlace) {
 					preferred = burgerPool;
-				} else if (text.contains("south indian") || text.contains("dosa") || text.contains("idli") || text.contains("ruchis")) {
+				} else if (isSouthIndianPlace) {
 					preferred = southIndianPool;
 				} else if (isBiryaniPlace) {
 					preferred = biryaniPool;
-				} else if (text.contains("andhra") || text.contains("nagarjuna") || text.contains("shanmukha")) {
+				} else if (isAndhraPlace) {
 					preferred = andhraPool;
 				} else {
 					preferred = northIndianPool;
 				}
 
+				boolean cuisineMismatch = img != null && (
+						(isBiryaniPlace && !biryaniPool.contains(img))
+						|| (isPizzaPlace && !pizzaPool.contains(img))
+						|| (isBurgerPlace && !burgerPool.contains(img))
+						|| (isSouthIndianPlace && !southIndianPool.contains(img))
+				);
+
+				boolean needsDirectUrl = (img == null || img.trim().isEmpty() || img.startsWith("assets/") || seenAssigned.contains(img) || cuisineMismatch);
+				if (!needsDirectUrl) {
+					seenAssigned.add(img);
+					continue;
+				}
+
 				String chosen = pickUnused(preferred, usedUrls, seenAssigned);
 				if (chosen == null) {
-					chosen = pickUnused(allPool, usedUrls, seenAssigned);
-				}
-				if (chosen == null) {
-					chosen = allPool.get(fallbackIdx % allPool.size());
+					// Keep strictly within the matching cuisine pool instead of cross-contaminating with pizza/burgers
+					chosen = preferred.get(fallbackIdx % preferred.size());
 					fallbackIdx++;
 				}
 
@@ -538,15 +538,21 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 					}
 				} else if (lower.contains("tikka") || lower.contains("tandoori")) {
 					targetImg = "https://upload.wikimedia.org/wikipedia/commons/b/bd/Tandoorimumbai.jpg";
-				} else if ((lower.contains("veg") || lower.contains("subz")) && lower.contains("biryani")) {
+				} else if ((lower.contains("veg") || lower.contains("subz")) && (lower.contains("biryani") || lower.contains("biriyani"))) {
 					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Tehri_With_Kachumbar_Salad.JPG/960px-Tehri_With_Kachumbar_Salad.JPG";
-					if (curImg.contains("Hyderabadi_Chicken_Biryani")) {
+					if (!curImg.contains("Tehri")) {
 						forceMismatchFix = true;
 					}
 				} else if (lower.contains("mutton") && (lower.contains("biryani") || lower.contains("biriyani"))) {
 					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Kolkata_mutton_biryani.jpg/960px-Kolkata_mutton_biryani.jpg";
+					if (!curImg.contains("biryani") && !curImg.contains("xrttsx") && !curImg.contains("er4d08")) {
+						forceMismatchFix = true;
+					}
 				} else if (lower.contains("biryani") || lower.contains("biriyani")) {
 					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Hyderabadi_Chicken_Biryani.jpg/960px-Hyderabadi_Chicken_Biryani.jpg";
+					if (curImg.toLowerCase().contains("pizza") || curImg.toLowerCase().contains("burger") || curImg.contains("44bzep")) {
+						forceMismatchFix = true;
+					}
 				} else if (lower.contains("dal") || lower.contains("thali") || lower.contains("meal")) {
 					targetImg = "https://www.themealdb.com/images/media/meals/wuxrtu1483564410.jpg";
 				} else if (lower.contains("chow mein") || lower.contains("noodles")) {

@@ -23,6 +23,8 @@ import com.tastygo.model.Restaurant;
 import com.tastygo.model.SupportMessage;
 import com.tastygo.model.SupportTicket;
 import com.tastygo.model.User;
+import com.tastygo.util.DBConnection;
+import com.tastygo.util.DatabaseBootstrapListener;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -81,6 +83,10 @@ public class AdminDashboardServlet extends HttpServlet {
 			section = "overview";
 		}
 
+		Object notice = sessionStatusNotice(req.getSession(false));
+		if (notice != null) {
+			req.setAttribute("adminNotice", notice);
+		}
 		req.setAttribute("activeSection", section);
 		req.setAttribute("users", users);
 		req.setAttribute("restaurants", restaurants);
@@ -115,20 +121,57 @@ public class AdminDashboardServlet extends HttpServlet {
 			double rating = parseDoubleOrDefault(req.getParameter("rating"), 4.5);
 
 			if (name != null && !name.trim().isEmpty()) {
+				String cleanCuisine = (cuisineType == null || cuisineType.trim().isEmpty()) ? "Multi Cuisine" : cuisineType.trim();
+				String resolvedImg = (imagePath != null && !imagePath.trim().isEmpty())
+						? imagePath.trim()
+						: defaultImageForCuisine(name + " " + cleanCuisine);
 				Restaurant newRest = new Restaurant(
 						name.trim(),
-						(cuisineType == null || cuisineType.trim().isEmpty()) ? "Multi Cuisine" : cuisineType.trim(),
+						cleanCuisine,
 						deliveryTime > 0 ? deliveryTime : 30,
 						(address == null || address.trim().isEmpty()) ? "Bengaluru" : address.trim(),
 						admin.getUserId(),
 						rating,
 						true,
-						(imagePath == null || imagePath.trim().isEmpty()) ? "assets/images/dish-biryani.jpg" : imagePath.trim());
+						resolvedImg);
 				int newId = restaurantDAO.addRestaurant(newRest);
 				auditLogDAO.logAction(admin.getUserId(), "CREATE_RESTAURANT", "RESTAURANT", newId,
 						"{\"name\":\"" + escapeJson(newRest.getName()) + "\"}");
+				req.getSession().setAttribute("adminNotice", "Restaurant '" + newRest.getName() + "' onboarded.");
 			}
 			returnSection = "restaurants";
+		} else if ("syncCatalogImages".equalsIgnoreCase(action)) {
+			try (java.sql.Connection con = DBConnection.getConnection()) {
+				DatabaseBootstrapListener.syncAllCatalogImages(con);
+				auditLogDAO.logAction(admin.getUserId(), "SYNC_CATALOG_IMAGES", "RESTAURANT", 0, "{}");
+				req.getSession().setAttribute("adminNotice", "Synced all restaurant and dish images by cuisine.");
+			} catch (Exception e) {
+				req.getSession().setAttribute("adminNotice", "Image sync note: " + e.getMessage());
+			}
+			returnSection = "restaurants";
+		} else if ("assignOrderAgent".equalsIgnoreCase(action)) {
+			int orderId = parseIntOrZero(req.getParameter("orderId"));
+			int agentId = parseIntOrZero(req.getParameter("deliveryAgentId"));
+			if (orderId > 0) {
+				orderDAO.assignDeliveryAgent(orderId, agentId);
+				auditLogDAO.logAction(admin.getUserId(), "ASSIGN_DELIVERY_AGENT", "FOOD_ORDER", orderId,
+						"{\"deliveryAgentId\":" + agentId + "}");
+				req.getSession().setAttribute("adminNotice",
+						agentId > 0 ? ("Assigned Order #" + orderId + " to Rider #" + agentId + ".") : ("Cleared rider assignment on Order #" + orderId + "."));
+			}
+			returnSection = "orders";
+		} else if ("toggleRiderDuty".equalsIgnoreCase(action)) {
+			int riderId = parseIntOrZero(req.getParameter("riderId"));
+			User rider = userDAO.getUser(riderId);
+			if (rider != null && "DeliveryAgent".equalsIgnoreCase(rider.getRole())) {
+				boolean next = !rider.isOnline();
+				userDAO.updateOnlineStatus(riderId, next);
+				auditLogDAO.logAction(admin.getUserId(), "TOGGLE_RIDER_DUTY", "USER_ACCOUNT", riderId,
+						"{\"isOnline\":" + next + "}");
+				req.getSession().setAttribute("adminNotice",
+						rider.getFullName() + " marked " + (next ? "ONLINE" : "OFFLINE") + ".");
+			}
+			returnSection = "fleet";
 		} else if ("updateRestaurantImage".equalsIgnoreCase(action)) {
 			int restaurantId = parseIntOrZero(req.getParameter("restaurantId"));
 			String imagePath = req.getParameter("imagePath");
@@ -212,6 +255,30 @@ public class AdminDashboardServlet extends HttpServlet {
 		} catch (NumberFormatException e) {
 			return 0;
 		}
+	}
+
+	private String defaultImageForCuisine(String textRaw) {
+		String t = textRaw != null ? textRaw.toLowerCase() : "";
+		if (t.contains("pizza") || t.contains("italian")) {
+			return "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Pizza-3007395.jpg/960px-Pizza-3007395.jpg";
+		}
+		if (t.contains("burger") || t.contains("smash")) {
+			return "https://www.themealdb.com/images/media/meals/44bzep1761848278.jpg";
+		}
+		if (t.contains("south indian") || t.contains("dosa") || t.contains("idli")) {
+			return "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Masala_Dosa_2023.jpg/960px-Masala_Dosa_2023.jpg";
+		}
+		if (t.contains("biryani") || t.contains("biriyani") || t.contains("hyderabadi")) {
+			return "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Hyderabadi_Chicken_Biryani.jpg/960px-Hyderabadi_Chicken_Biryani.jpg";
+		}
+		return "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg/960px-Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg";
+	}
+
+	private Object sessionStatusNotice(HttpSession session) {
+		if (session == null) return null;
+		Object n = session.getAttribute("adminNotice");
+		if (n != null) session.removeAttribute("adminNotice");
+		return n;
 	}
 
 	private double parseDoubleOrDefault(String value, double fallback) {

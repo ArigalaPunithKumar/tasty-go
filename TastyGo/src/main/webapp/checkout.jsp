@@ -441,6 +441,20 @@
 					{ enableHighAccuracy: true, timeout: 8000 }
 				);
 			});
+
+			if (navigator.permissions && navigator.geolocation) {
+				navigator.permissions.query({ name: 'geolocation' }).then(function (perm) {
+					if (perm.state === 'granted' && !document.getElementById('liveCoords').value) {
+						navigator.geolocation.getCurrentPosition(function (pos) {
+							const lat = pos.coords.latitude.toFixed(5);
+							const lon = pos.coords.longitude.toFixed(5);
+							document.getElementById('liveCoords').value = lat + ',' + lon;
+							locStatus.style.display = 'block';
+							locStatus.textContent = 'Live dropoff GPS ready (' + lat + ', ' + lon + ') — delivery partner will see your pin on the live map.';
+						}, function () {}, { maximumAge: 30000, timeout: 5000 });
+					}
+				}).catch(function () {});
+			}
 		}
 
 		// Prevent duplicate submissions

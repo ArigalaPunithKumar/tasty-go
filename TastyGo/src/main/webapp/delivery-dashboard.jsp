@@ -41,12 +41,12 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Delivery Partner Portal — TastyGo</title>
-	<link rel="stylesheet" href="assets/css/tokens.css">
-	<link rel="stylesheet" href="assets/css/base.css">
-	<link rel="stylesheet" href="assets/css/components.css">
-	<link rel="stylesheet" href="assets/css/dashboards.css">
-	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
-	<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/tokens.css?v=20261217p">
+	<link rel="stylesheet" href="assets/css/base.css?v=20261217p">
+	<link rel="stylesheet" href="assets/css/components.css?v=20261217p">
+	<link rel="stylesheet" href="assets/css/dashboards.css?v=20261217p">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217p">
+	<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css?v=20261217p">
 </head>
 <body class="mvc-body">
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>
@@ -146,6 +146,12 @@
 						You are currently <strong>Offline</strong>. Customers see "No delivery partner is available" until a rider toggles <strong>ON</strong>.
 					</div>
 				<% } %>
+				<% if (rider.getCurrentLat() == null || rider.getCurrentLng() == null) { %>
+					<div class="mvc-panel" style="margin:0;padding:12px 16px;border-left:4px solid #F47A20;background:#FFF7ED;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+						<span style="font-size:0.88rem;font-weight:600;color:#7C3404;">Your live bike GPS pin is not shared yet. Share GPS so customers can track your bike in real time.</span>
+						<button type="button" class="mvc-btn mvc-btn-primary mvc-btn-sm" onclick="var b=document.getElementById('rider-share-gps-btn');if(b)b.click();">Share My Live GPS Now</button>
+					</div>
+				<% } %>
 				<%
 					String deliveryNotice = (String) request.getAttribute("deliveryNotice");
 					String deliveryError = (String) request.getAttribute("deliveryError");
@@ -184,9 +190,16 @@
 									List<OrderItem> oItems = orderItemsMap != null ? orderItemsMap.get(o.getOrderId()) : null;
 									boolean isCod = "COD".equalsIgnoreCase(o.getPaymentMode());
 									Matcher gm = o.getDeliveryAddress() != null ? gpsPattern.matcher(o.getDeliveryAddress()) : null;
-									String mapsUrl = (gm != null && gm.find())
-											? "https://www.google.com/maps?q=" + gm.group(1) + "," + gm.group(2)
-											: null;
+									String mapsUrl = null;
+									if (o.getCustomerLat() != null && o.getCustomerLng() != null) {
+										mapsUrl = "https://www.google.com/maps/dir/?api=1&destination="
+											+ String.format(java.util.Locale.US, "%.6f,%.6f", o.getCustomerLat(), o.getCustomerLng());
+									} else if (gm != null && gm.find()) {
+										mapsUrl = "https://www.google.com/maps/dir/?api=1&destination=" + gm.group(1) + "," + gm.group(2);
+									} else if (o.getDeliveryAddress() != null && !o.getDeliveryAddress().isEmpty()) {
+										mapsUrl = "https://www.google.com/maps/search/?api=1&query="
+											+ java.net.URLEncoder.encode(o.getDeliveryAddress().replaceAll("\\|.*", ""), "UTF-8");
+									}
 									String custDisplayName = (o.getCustomerName() != null && !o.getCustomerName().trim().isEmpty())
 											? o.getCustomerName()
 											: ("Customer #" + o.getCustomerId());
@@ -222,9 +235,17 @@
 													<% } %>
 												</div>
 												<div class="mvc-meta" style="margin-top:2px;"><%= HtmlUtil.esc(o.getDeliveryAddress()) %></div>
-												<% if (mapsUrl != null) { %>
-													<a href="<%= mapsUrl %>" target="_blank" rel="noopener" style="display:inline-block;margin-top:6px;font-size:0.82rem;font-weight:700;color:var(--color-primary);">Open Live GPS Map &rarr;</a>
-												<% } %>
+												<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+													<% if (mapsUrl != null) { %>
+														<a href="<%= mapsUrl %>" target="_blank" rel="noopener" class="mvc-btn mvc-btn-outline mvc-btn-sm" style="font-size:0.76rem;padding:4px 10px;border-color:var(--color-primary);color:var(--color-primary);">Turn-by-Turn Maps &rarr;</a>
+													<% } %>
+													<% if (o.getCustomerPhone() != null && !o.getCustomerPhone().isEmpty()) { %>
+														<a href="tel:<%= HtmlUtil.esc(o.getCustomerPhone()) %>" class="mvc-btn mvc-btn-outline mvc-btn-sm" style="font-size:0.76rem;padding:4px 10px;">Call Customer</a>
+													<% } %>
+													<span class="mvc-pill <%= isCod ? "mvc-badge-warn" : "mvc-badge-success" %>" style="font-size:0.74rem;">
+														<%= isCod ? ("COLLECT &#8377;" + String.format("%.0f", o.getTotalAmount()) + " CASH") : "PAID ONLINE" %>
+													</span>
+												</div>
 											</div>
 										</div>
 
@@ -251,6 +272,7 @@
 													<div class="tg-track-gps-pill mvc-meta" style="font-size:0.75rem;color:#168A5B;font-weight:700;margin-top:2px;">Checking GPS...</div>
 												</div>
 												<div style="display:flex;gap:6px;flex-wrap:wrap;">
+													<button type="button" class="mvc-btn mvc-btn-primary mvc-btn-sm tg-share-rider-gps" style="font-size:0.74rem;padding:4px 9px;">Share GPS</button>
 													<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-map-recenter-btn" style="font-size:0.74rem;padding:4px 9px;">Recenter Map</button>
 													<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm tg-osm-toggle" style="font-size:0.74rem;padding:4px 9px;">Hide Map</button>
 												</div>
@@ -376,26 +398,40 @@
 					</section>
 				<% } %>
 
-				<% if ("earnings".equals(activeSection)) { %>
+				<% if ("earnings".equals(activeSection)) {
+					double fuelBonus = completedDeliveries.size() * 15.0;
+					double netRiderEarnings = totalPayoutEarned + fuelBonus;
+				%>
 					<section class="mvc-panel">
 						<div class="portal-section-header">
 							<div>
 								<h1 class="mvc-title" style="margin:0;">Rider Payouts &amp; COD Settlement</h1>
-								<p class="mvc-subtitle">Calculated live from completed orders in <code>FOOD_ORDER</code>.</p>
+								<p class="mvc-subtitle">Live trip payout ledger, fuel allowance, and COD settlement from <code>FOOD_ORDER</code>.</p>
 							</div>
+							<a href="delivery-dashboard?section=history" class="mvc-btn mvc-btn-outline mvc-btn-sm">View Trip History</a>
 						</div>
 						<div class="route-grid">
 							<div class="route-box">
-								<div class="mvc-meta">Base Delivery Earnings (<%= completedDeliveries.size() %> trips &times; &#8377;45)</div>
+								<div class="mvc-meta">Base Fee (<%= completedDeliveries.size() %> trips &times; &#8377;45)</div>
 								<div class="kpi-value" style="color:#168A5B;">&#8377;<%= String.format("%.2f", totalPayoutEarned) %></div>
+							</div>
+							<div class="route-box">
+								<div class="mvc-meta">Fuel Allowance (&#8377;15/trip)</div>
+								<div class="kpi-value" style="color:#D9381E;">&#8377;<%= String.format("%.2f", fuelBonus) %></div>
+							</div>
+							<div class="route-box">
+								<div class="mvc-meta">Total Net Earnings</div>
+								<div class="kpi-value" style="color:#168A5B;">&#8377;<%= String.format("%.2f", netRiderEarnings) %></div>
 							</div>
 							<div class="route-box">
 								<div class="mvc-meta">Cash-On-Delivery Collected</div>
 								<div class="kpi-value">&#8377;<%= String.format("%.2f", codCollected) %></div>
+								<div class="mvc-meta" style="margin-top:4px;">Deposit balance to settle weekly</div>
 							</div>
 							<div class="route-box">
 								<div class="mvc-meta">Rider KYC &amp; Fleet Status</div>
 								<div style="font-weight:700;margin-top:8px;">Verified Active &bull; <%= HtmlUtil.esc(rider.getEmail()) %></div>
+								<div class="mvc-meta" style="margin-top:4px;">GPS: <%= (rider.getCurrentLat() != null && rider.getCurrentLng() != null) ? "Live Coordinates Active" : "Not Shared Yet" %></div>
 							</div>
 						</div>
 					</section>
@@ -528,7 +564,7 @@
 		setInterval(pollClaimedByOthers, 2500);
 	})();
 	</script>
-	<script defer src="assets/vendor/leaflet/leaflet.js?v=20261217m"></script>
-	<script defer src="assets/js/mvc-live-tracking.js?v=20261217n"></script>
+	<script defer src="assets/vendor/leaflet/leaflet.js?v=20261217p"></script>
+	<script defer src="assets/js/mvc-live-tracking.js?v=20261217p"></script>
 </body>
 </html>

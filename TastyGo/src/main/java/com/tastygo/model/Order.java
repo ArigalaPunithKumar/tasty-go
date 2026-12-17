@@ -24,6 +24,10 @@ public class Order implements Serializable {
 	private String status;
 	private String paymentMode;
 	private String deliveryAddress;
+	private Double customerLat;
+	private Double customerLng;
+	private Double restaurantLat;
+	private Double restaurantLng;
 	private String cookingRequests;
 
 	public Order() {
@@ -145,6 +149,38 @@ public class Order implements Serializable {
 
 	public void setDeliveryAddress(String deliveryAddress) {
 		this.deliveryAddress = deliveryAddress;
+	}
+
+	public Double getCustomerLat() {
+		return customerLat;
+	}
+
+	public void setCustomerLat(Double customerLat) {
+		this.customerLat = customerLat;
+	}
+
+	public Double getCustomerLng() {
+		return customerLng;
+	}
+
+	public void setCustomerLng(Double customerLng) {
+		this.customerLng = customerLng;
+	}
+
+	public Double getRestaurantLat() {
+		return restaurantLat;
+	}
+
+	public void setRestaurantLat(Double restaurantLat) {
+		this.restaurantLat = restaurantLat;
+	}
+
+	public Double getRestaurantLng() {
+		return restaurantLng;
+	}
+
+	public void setRestaurantLng(Double restaurantLng) {
+		this.restaurantLng = restaurantLng;
 	}
 
 	public String getCookingRequests() {

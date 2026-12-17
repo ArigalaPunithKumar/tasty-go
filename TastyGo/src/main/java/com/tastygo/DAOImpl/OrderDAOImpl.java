@@ -18,7 +18,7 @@ import com.tastygo.util.DBConnection;
 public class OrderDAOImpl implements OrderDAO {
 
 	private static final String INSERT_ORDER_QUERY =
-			"INSERT INTO FOOD_ORDER (customer_id, restaurant_id, order_date, total_amount, status, payment_mode, delivery_address, cooking_requests) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+			"INSERT INTO FOOD_ORDER (customer_id, restaurant_id, order_date, total_amount, status, payment_mode, delivery_address, customer_lat, customer_lng, cooking_requests) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 	private static final String INSERT_ORDER_ITEM_QUERY =
 			"INSERT INTO ORDER_ITEM (order_id, menu_item_id, quantity, item_price, item_total, cooking_request) VALUES (?, ?, ?, ?, ?, ?)";
 	private static final String INSERT_PAYMENT_QUERY =
@@ -30,23 +30,23 @@ public class OrderDAOImpl implements OrderDAO {
 	private static final String ENSURE_CUSTOMER_QUERY =
 			"INSERT IGNORE INTO CUSTOMER (customer_id) VALUES (?)";
 	private static final String SELECT_ORDER_BY_ID_QUERY =
-			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, u.full_name AS customer_name, u.phone AS customer_phone "
+			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, r.lat AS restaurant_lat, r.lng AS restaurant_lng, u.full_name AS customer_name, u.phone AS customer_phone "
 			+ "FROM FOOD_ORDER o LEFT JOIN RESTAURANT r ON o.restaurant_id = r.restaurant_id "
 			+ "LEFT JOIN USER_ACCOUNT u ON o.customer_id = u.user_id WHERE o.order_id = ?";
 	private static final String SELECT_ORDERS_BY_USER_QUERY =
-			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, u.full_name AS customer_name, u.phone AS customer_phone "
+			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, r.lat AS restaurant_lat, r.lng AS restaurant_lng, u.full_name AS customer_name, u.phone AS customer_phone "
 			+ "FROM FOOD_ORDER o LEFT JOIN RESTAURANT r ON o.restaurant_id = r.restaurant_id "
 			+ "LEFT JOIN USER_ACCOUNT u ON o.customer_id = u.user_id WHERE o.customer_id = ? ORDER BY o.order_date DESC, o.order_id DESC";
 	private static final String SELECT_ORDERS_BY_RESTAURANT_QUERY =
-			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, u.full_name AS customer_name, u.phone AS customer_phone "
+			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, r.lat AS restaurant_lat, r.lng AS restaurant_lng, u.full_name AS customer_name, u.phone AS customer_phone "
 			+ "FROM FOOD_ORDER o LEFT JOIN RESTAURANT r ON o.restaurant_id = r.restaurant_id "
 			+ "LEFT JOIN USER_ACCOUNT u ON o.customer_id = u.user_id WHERE o.restaurant_id = ? ORDER BY o.order_date DESC, o.order_id DESC";
 	private static final String SELECT_ALL_ORDERS_QUERY =
-			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, u.full_name AS customer_name, u.phone AS customer_phone "
+			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, r.lat AS restaurant_lat, r.lng AS restaurant_lng, u.full_name AS customer_name, u.phone AS customer_phone "
 			+ "FROM FOOD_ORDER o LEFT JOIN RESTAURANT r ON o.restaurant_id = r.restaurant_id "
 			+ "LEFT JOIN USER_ACCOUNT u ON o.customer_id = u.user_id ORDER BY o.order_date DESC, o.order_id DESC";
 	private static final String SELECT_ORDERS_VISIBLE_TO_AGENT_QUERY =
-			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, u.full_name AS customer_name, u.phone AS customer_phone "
+			"SELECT o.*, r.name AS restaurant_name, r.address AS restaurant_address, r.lat AS restaurant_lat, r.lng AS restaurant_lng, u.full_name AS customer_name, u.phone AS customer_phone "
 			+ "FROM FOOD_ORDER o LEFT JOIN RESTAURANT r ON o.restaurant_id = r.restaurant_id "
 			+ "LEFT JOIN USER_ACCOUNT u ON o.customer_id = u.user_id "
 			+ "WHERE o.delivery_agent_id IS NULL OR o.delivery_agent_id = ? "
@@ -81,7 +81,14 @@ public class OrderDAOImpl implements OrderDAO {
 				pstmt.setString(5, order.getStatus() != null ? order.getStatus() : "PLACED");
 				pstmt.setString(6, order.getPaymentMode());
 				pstmt.setString(7, order.getDeliveryAddress());
-				pstmt.setString(8, order.getCookingRequests());
+				if (order.getCustomerLat() != null && order.getCustomerLng() != null) {
+					pstmt.setDouble(8, order.getCustomerLat());
+					pstmt.setDouble(9, order.getCustomerLng());
+				} else {
+					pstmt.setNull(8, java.sql.Types.DOUBLE);
+					pstmt.setNull(9, java.sql.Types.DOUBLE);
+				}
+				pstmt.setString(10, order.getCookingRequests());
 
 				int affectedRows = pstmt.executeUpdate();
 				if (affectedRows > 0) {
@@ -147,7 +154,14 @@ public class OrderDAOImpl implements OrderDAO {
 				orderStmt.setString(5, order.getStatus() != null ? order.getStatus() : "PLACED");
 				orderStmt.setString(6, order.getPaymentMode());
 				orderStmt.setString(7, order.getDeliveryAddress());
-				orderStmt.setString(8, order.getCookingRequests());
+				if (order.getCustomerLat() != null && order.getCustomerLng() != null) {
+					orderStmt.setDouble(8, order.getCustomerLat());
+					orderStmt.setDouble(9, order.getCustomerLng());
+				} else {
+					orderStmt.setNull(8, java.sql.Types.DOUBLE);
+					orderStmt.setNull(9, java.sql.Types.DOUBLE);
+				}
+				orderStmt.setString(10, order.getCookingRequests());
 
 				int affectedRows = orderStmt.executeUpdate();
 				if (affectedRows > 0) {
@@ -379,6 +393,24 @@ public class OrderDAOImpl implements OrderDAO {
 	}
 
 	@Override
+	public boolean assignDeliveryAgent(int orderId, int deliveryAgentId) {
+		String sql = "UPDATE FOOD_ORDER SET delivery_agent_id = ? WHERE order_id = ?";
+		try (Connection con = DBConnection.getConnection();
+			 PreparedStatement pstmt = con.prepareStatement(sql)) {
+			if (deliveryAgentId > 0) {
+				pstmt.setInt(1, deliveryAgentId);
+			} else {
+				pstmt.setNull(1, java.sql.Types.BIGINT);
+			}
+			pstmt.setInt(2, orderId);
+			return pstmt.executeUpdate() > 0;
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+		return false;
+	}
+
+	@Override
 	public boolean updateOrderDeliveryAddress(int orderId, int customerId, String deliveryAddress) {
 		String sql = "UPDATE FOOD_ORDER SET delivery_address = ? WHERE order_id = ? AND customer_id = ?";
 		try (Connection con = DBConnection.getConnection();
@@ -386,6 +418,23 @@ public class OrderDAOImpl implements OrderDAO {
 			pstmt.setString(1, deliveryAddress);
 			pstmt.setInt(2, orderId);
 			pstmt.setInt(3, customerId);
+			return pstmt.executeUpdate() > 0;
+		} catch (SQLException e) {
+			e.printStackTrace();
+		}
+		return false;
+	}
+
+	@Override
+	public boolean updateOrderCustomerLocation(int orderId, int customerId, String deliveryAddress, double lat, double lng) {
+		String sql = "UPDATE FOOD_ORDER SET delivery_address = ?, customer_lat = ?, customer_lng = ? WHERE order_id = ? AND customer_id = ?";
+		try (Connection con = DBConnection.getConnection();
+			 PreparedStatement pstmt = con.prepareStatement(sql)) {
+			pstmt.setString(1, deliveryAddress);
+			pstmt.setDouble(2, lat);
+			pstmt.setDouble(3, lng);
+			pstmt.setInt(4, orderId);
+			pstmt.setInt(5, customerId);
 			return pstmt.executeUpdate() > 0;
 		} catch (SQLException e) {
 			e.printStackTrace();
@@ -426,6 +475,17 @@ public class OrderDAOImpl implements OrderDAO {
 		order.setStatus(rs.getString("status"));
 		order.setPaymentMode(rs.getString("payment_mode"));
 		order.setDeliveryAddress(rs.getString("delivery_address"));
+		try {
+			Object cLat = rs.getObject("customer_lat");
+			Object cLng = rs.getObject("customer_lng");
+			order.setCustomerLat(cLat != null ? ((Number) cLat).doubleValue() : null);
+			order.setCustomerLng(cLng != null ? ((Number) cLng).doubleValue() : null);
+			Object rLat = rs.getObject("restaurant_lat");
+			Object rLng = rs.getObject("restaurant_lng");
+			order.setRestaurantLat(rLat != null ? ((Number) rLat).doubleValue() : null);
+			order.setRestaurantLng(rLng != null ? ((Number) rLng).doubleValue() : null);
+		} catch (SQLException ignored) {
+		}
 		try {
 			order.setCookingRequests(rs.getString("cooking_requests"));
 		} catch (SQLException ignored) {

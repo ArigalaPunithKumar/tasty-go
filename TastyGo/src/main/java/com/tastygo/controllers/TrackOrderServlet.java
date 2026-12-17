@@ -78,16 +78,25 @@ public class TrackOrderServlet extends HttpServlet {
 		out.print("\"serverTimeMs\":" + System.currentTimeMillis() + ",");
 		out.print("\"restaurantName\":\"" + esc(order.getRestaurantName() != null ? order.getRestaurantName() : "Kitchen") + "\",");
 		out.print("\"restaurantAddress\":\"" + esc(order.getRestaurantAddress() != null ? order.getRestaurantAddress() : "Kitchen Hub") + "\",");
+		if (order.getRestaurantLat() != null && order.getRestaurantLng() != null) {
+			out.print("\"hasRestaurantGps\":true,");
+			out.print("\"restaurantLat\":" + String.format(Locale.US, "%.6f", order.getRestaurantLat()) + ",");
+			out.print("\"restaurantLng\":" + String.format(Locale.US, "%.6f", order.getRestaurantLng()) + ",");
+		} else {
+			out.print("\"hasRestaurantGps\":false,");
+		}
 		out.print("\"deliveryAddress\":\"" + esc(order.getDeliveryAddress()) + "\",");
 
-		Matcher gm = order.getDeliveryAddress() != null ? GPS_PATTERN.matcher(order.getDeliveryAddress()) : null;
-		Double custLat = null;
-		Double custLng = null;
-		if (gm != null && gm.find()) {
-			try {
-				custLat = Double.parseDouble(gm.group(1));
-				custLng = Double.parseDouble(gm.group(2));
-			} catch (NumberFormatException ignored) {
+		Double custLat = order.getCustomerLat();
+		Double custLng = order.getCustomerLng();
+		if (custLat == null || custLng == null) {
+			Matcher gm = order.getDeliveryAddress() != null ? GPS_PATTERN.matcher(order.getDeliveryAddress()) : null;
+			if (gm != null && gm.find()) {
+				try {
+					custLat = Double.parseDouble(gm.group(1));
+					custLng = Double.parseDouble(gm.group(2));
+				} catch (NumberFormatException ignored) {
+				}
 			}
 		}
 		if (custLat != null && custLng != null) {
@@ -165,7 +174,7 @@ public class TrackOrderServlet extends HttpServlet {
 			updatedAddr = String.format(Locale.US, "%s | GPS: %.5f,%.5f",
 					baseAddr.substring(0, Math.min(baseAddr.length(), 220)), lat, lng);
 		}
-		orderDAO.updateOrderDeliveryAddress(orderId, user.getUserId(), updatedAddr);
+		orderDAO.updateOrderCustomerLocation(orderId, user.getUserId(), updatedAddr, lat, lng);
 		doGet(req, resp);
 	}
 
