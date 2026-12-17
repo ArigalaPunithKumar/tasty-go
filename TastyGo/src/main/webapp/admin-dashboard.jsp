@@ -61,11 +61,11 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Admin Console — TastyGo</title>
-	<link rel="stylesheet" href="assets/css/tokens.css">
-	<link rel="stylesheet" href="assets/css/base.css">
-	<link rel="stylesheet" href="assets/css/components.css">
-	<link rel="stylesheet" href="assets/css/dashboards.css">
-	<link rel="stylesheet" href="assets/css/mvc.css">
+	<link rel="stylesheet" href="assets/css/tokens.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/base.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/components.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/dashboards.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
 </head>
 <body class="mvc-body">
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>
@@ -426,7 +426,7 @@
 													<input type="hidden" name="action" value="updateRestaurantImage">
 													<input type="hidden" name="section" value="restaurants">
 													<input type="hidden" name="restaurantId" value="<%= r.getRestaurantId() %>">
-													<input type="text" name="imagePath" class="mvc-input" style="min-width:240px;padding:8px 12px;" value="<%= HtmlUtil.esc(img) %>">
+													<input type="text" name="imagePath" class="mvc-input tg-admin-img-input" value="<%= HtmlUtil.esc(img) %>">
 													<button type="submit" class="mvc-btn mvc-btn-primary mvc-btn-sm">Save</button>
 												</form>
 											</td>

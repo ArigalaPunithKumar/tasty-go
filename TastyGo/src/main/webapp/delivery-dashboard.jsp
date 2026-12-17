@@ -45,7 +45,7 @@
 	<link rel="stylesheet" href="assets/css/base.css">
 	<link rel="stylesheet" href="assets/css/components.css">
 	<link rel="stylesheet" href="assets/css/dashboards.css">
-	<link rel="stylesheet" href="assets/css/mvc.css?v=20261216d">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
 </head>
 <body class="mvc-body">
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>

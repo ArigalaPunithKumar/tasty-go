@@ -18,8 +18,8 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Order Confirmed — TastyGo</title>
-	<link rel="stylesheet" href="assets/css/tokens.css?v=20261216d">
-	<link rel="stylesheet" href="assets/css/mvc.css?v=20261216d">
+	<link rel="stylesheet" href="assets/css/tokens.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
 	<style>
 		.oc-stage {
 			position: relative;

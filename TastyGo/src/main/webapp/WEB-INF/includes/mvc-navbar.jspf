@@ -33,32 +33,57 @@
 		<nav class="mvc-nav-links">
 			<% if (operationalPortal != null) { %>
 				<% if ("admin-dashboard".equals(operationalPortal)) { %>
-					<a href="admin-dashboard" class="mvc-nav-link">Admin Portal</a>
-					<span class="mvc-pill"><%= HtmlUtil.esc(navUser.getFullName()) %></span>
+					<a href="admin-dashboard" class="mvc-nav-link mvc-desktop-only">Admin Portal</a>
+					<span class="mvc-pill mvc-desktop-only"><%= HtmlUtil.esc(navUser.getFullName()) %></span>
 				<% } else if ("partner-dashboard".equals(operationalPortal)) { %>
-					<a href="partner-dashboard" class="mvc-nav-link">Partner Portal</a>
-					<span class="mvc-pill"><%= HtmlUtil.esc(navUser.getFullName()) %></span>
+					<a href="partner-dashboard" class="mvc-nav-link mvc-desktop-only">Partner Portal</a>
+					<span class="mvc-pill mvc-desktop-only"><%= HtmlUtil.esc(navUser.getFullName()) %></span>
 				<% } else if ("delivery-dashboard".equals(operationalPortal)) { %>
 					<a href="delivery-dashboard" class="mvc-nav-link">Delivery Portal</a>
-					<a href="delivery-dashboard?section=profile" class="mvc-nav-link">My Profile (<%= HtmlUtil.esc(navUser.getFullName()) %>)</a>
+					<a href="delivery-dashboard?section=profile" class="mvc-nav-link mvc-desktop-only">My Profile (<%= HtmlUtil.esc(navUser.getFullName()) %>)</a>
 				<% } %>
 				<a href="logout" class="mvc-btn mvc-btn-outline mvc-btn-sm js-confirm-logout">Logout</a>
 			<% } else { %>
-				<a href="home" class="mvc-nav-link">Restaurants</a>
-				<a href="cart.jsp" class="mvc-nav-link">Cart (<span id="mvc-nav-cart-count"><%= navCartCount %></span>)</a>
+				<a href="home" class="mvc-nav-link mvc-desktop-only">Restaurants</a>
+				<a href="cart.jsp" class="mvc-nav-link mvc-desktop-only">Cart (<span id="mvc-nav-cart-count"><%= navCartCount %></span>)</a>
 				<% if (navUser == null) { %>
 					<a href="login.jsp" class="mvc-btn mvc-btn-outline mvc-btn-sm">Login</a>
 					<a href="signup.jsp" class="mvc-btn mvc-btn-primary mvc-btn-sm">Sign Up</a>
 				<% } else { %>
-					<a href="orders" class="mvc-nav-link">My Orders</a>
-					<a href="support" class="mvc-nav-link">Support</a>
-					<a href="profile" class="mvc-nav-link"><%= HtmlUtil.esc(navUser.getFullName()) %></a>
+					<a href="orders" class="mvc-nav-link mvc-desktop-only">My Orders</a>
+					<a href="support" class="mvc-nav-link mvc-desktop-only">Support</a>
+					<a href="profile" class="mvc-nav-link mvc-desktop-only"><%= HtmlUtil.esc(navUser.getFullName()) %></a>
 					<a href="logout" class="mvc-btn mvc-btn-outline mvc-btn-sm js-confirm-logout">Logout</a>
 				<% } %>
 			<% } %>
 		</nav>
 	</div>
 </header>
+
+<% if (operationalPortal == null) { %>
+<nav class="tg-mobile-bottom-nav" aria-label="Mobile Navigation">
+	<a href="home" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#127869;</span>
+		<span>Home</span>
+	</a>
+	<a href="<%= navUser != null ? "orders" : "login.jsp" %>" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128230;</span>
+		<span>Orders</span>
+	</a>
+	<a href="cart.jsp" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128722;</span>
+		<span>Cart (<span id="tg-mobile-cart-badge"><%= navCartCount %></span>)</span>
+	</a>
+	<a href="<%= navUser != null ? "support" : "login.jsp" %>" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128172;</span>
+		<span>Support</span>
+	</a>
+	<a href="<%= navUser != null ? "profile" : "login.jsp" %>" class="tg-mb-item">
+		<span class="tg-mb-icon" aria-hidden="true">&#128100;</span>
+		<span><%= navUser != null ? "Profile" : "Login" %></span>
+	</a>
+</nav>
+<% } %>
 
 <!-- Custom In-UI Confirmation Modal (No browser alert/confirm popups) -->
 <div id="tg-ui-confirm" hidden aria-modal="true" role="dialog" aria-labelledby="tg-confirm-title"

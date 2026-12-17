@@ -14,8 +14,8 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Shopping Cart — TastyGo</title>
-	<link rel="stylesheet" href="assets/css/tokens.css">
-	<link rel="stylesheet" href="assets/css/mvc.css">
+	<link rel="stylesheet" href="assets/css/tokens.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
 </head>
 <body class="mvc-body">
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>
@@ -49,7 +49,7 @@
 		%>
 			<div class="mvc-cart-layout">
 				<section class="mvc-panel">
-					<table class="mvc-table">
+					<table class="mvc-table mvc-cart-table">
 						<thead>
 							<tr>
 								<th>Dish</th>
@@ -65,7 +65,8 @@
 									<td>
 										<div style="display:flex; align-items:center; gap:10px; margin-bottom:8px;">
 											<img src="<%= HtmlUtil.esc(item.getImagePath() != null ? item.getImagePath() : "assets/images/dish-biryani.jpg") %>"
-												alt="" style="width:46px; height:46px; border-radius:10px; object-fit:cover;">
+												alt="<%= HtmlUtil.esc(item.getName()) %>" style="width:46px; height:46px; border-radius:10px; object-fit:cover; flex-shrink:0;"
+												onerror="this.onerror=null;this.src='assets/images/dish-biryani.jpg';">
 											<strong><%= HtmlUtil.esc(item.getName()) %></strong>
 										</div>
 										<div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
@@ -73,21 +74,21 @@
 												data-item-id="<%= item.getItemId() %>"
 												value="<%= HtmlUtil.esc(item.getCookingRequest()) %>"
 												placeholder="Cooking request for <%= HtmlUtil.esc(item.getName()) %> (e.g. extra onions, more spicy)"
-												style="padding:6px 10px; font-size:0.82rem; min-width:210px; flex:1;">
+												style="padding:6px 10px; font-size:0.82rem; min-width:140px; flex:1;">
 											<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm js-save-item-note"
 												data-item-id="<%= item.getItemId() %>" style="font-size:0.76rem; padding:5px 10px;">Save Note</button>
 										</div>
 									</td>
-									<td>&#8377;<%= String.format("%.2f", item.getPrice()) %></td>
-									<td>
+									<td data-label="Price">&#8377;<%= String.format("%.2f", item.getPrice()) %></td>
+									<td data-label="Quantity">
 										<div style="display:inline-flex; align-items:center; gap:6px;">
 											<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm mvc-step-dec" data-item-id="<%= item.getItemId() %>" data-next-qty="<%= item.getQuantity() - 1 %>">&minus;</button>
 											<strong class="mvc-step-qty" style="min-width:20px; text-align:center;"><%= item.getQuantity() %></strong>
 											<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm mvc-step-inc" data-item-id="<%= item.getItemId() %>" data-next-qty="<%= item.getQuantity() + 1 %>">+</button>
 										</div>
 									</td>
-									<td class="mvc-line-total">&#8377;<%= String.format("%.2f", item.getTotalPrice()) %></td>
-									<td>
+									<td data-label="Total" class="mvc-line-total">&#8377;<%= String.format("%.2f", item.getTotalPrice()) %></td>
+									<td data-label="Action">
 										<button type="button" class="mvc-btn mvc-btn-outline mvc-btn-sm mvc-remove-btn" data-item-id="<%= item.getItemId() %>">Remove</button>
 									</td>
 								</tr>

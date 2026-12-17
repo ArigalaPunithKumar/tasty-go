@@ -48,9 +48,9 @@
 	<link rel="preconnect" href="https://fonts.googleapis.com">
 	<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 	<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
-	<link rel="stylesheet" href="assets/css/tokens.css">
-	<link rel="stylesheet" href="assets/css/components.css">
-	<link rel="stylesheet" href="assets/css/mvc.css">
+	<link rel="stylesheet" href="assets/css/tokens.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/components.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
 	<link rel="stylesheet" href="assets/css/cinematic-welcome.css?v=2">
 	<style>
 		.veg-toggle-btn {
@@ -138,7 +138,7 @@
 		}
 		.tg-skel-grid {
 			display: none;
-			grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+			grid-template-columns: repeat(auto-fill, minmax(min(270px, 100%), 1fr));
 			gap: 20px;
 			margin-bottom: 24px;
 		}
@@ -164,7 +164,7 @@
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>
 
 	<main class="mvc-container" id="restaurants-grid">
-		<section class="mvc-panel" style="margin-bottom:22px; background:linear-gradient(125deg, #271F1C 0%, #5B1E14 55%, #D9381E 100%); color:#FAF5F0; border:none;">
+		<section class="mvc-panel tg-hero-panel" style="margin-bottom:22px; background:linear-gradient(125deg, #271F1C 0%, #5B1E14 55%, #D9381E 100%); color:#FAF5F0; border:none;">
 			<div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:20px;">
 				<div style="max-width:640px;">
 					<span class="mvc-pill" style="background:rgba(249, 214, 92, 0.22); color:#F9D65C; margin-bottom:10px;">HOT &amp; FRESH EVERY DAY</span>

@@ -21,8 +21,8 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title><%= HtmlUtil.esc(restaurant.getName()) %> — Menu | TastyGo</title>
-	<link rel="stylesheet" href="assets/css/tokens.css">
-	<link rel="stylesheet" href="assets/css/mvc.css">
+	<link rel="stylesheet" href="assets/css/tokens.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
 </head>
 <body class="mvc-body">
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>
@@ -63,7 +63,8 @@
 					<article class="mvc-card">
 						<img class="mvc-card-img"
 							src="<%= HtmlUtil.esc(m.getImagePath() != null && !m.getImagePath().isEmpty() ? m.getImagePath() : "assets/images/dish-biryani.jpg") %>"
-							alt="<%= HtmlUtil.esc(m.getItemName()) %>">
+							alt="<%= HtmlUtil.esc(m.getItemName()) %>"
+							onerror="this.onerror=null;this.src='assets/images/dish-biryani.jpg';">
 						<div class="mvc-card-body">
 							<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
 								<span class="mvc-pill <%= m.isVeg() ? "mvc-pill-veg" : "mvc-pill-nonveg" %>">
@@ -107,6 +108,6 @@
 		<a href="cart.jsp" class="mvc-btn mvc-btn-primary mvc-btn-sm">View Cart &rarr;</a>
 	</div>
 
-	<script defer src="assets/js/mvc-cart.js"></script>
+	<script defer src="assets/js/mvc-cart.js?v=20261217m"></script>
 </body>
 </html>

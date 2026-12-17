@@ -45,6 +45,10 @@
       badge.style.transform = 'scale(1.25)';
       setTimeout(function () { badge.style.transform = 'scale(1)'; }, 180);
     }
+    var mobileBadge = document.getElementById('tg-mobile-cart-badge');
+    if (mobileBadge) {
+      mobileBadge.textContent = String(count);
+    }
     var bar = document.getElementById('mvc-floating-cart-bar');
     var barCount = document.getElementById('mvc-bar-count');
     var barTotal = document.getElementById('mvc-bar-total');

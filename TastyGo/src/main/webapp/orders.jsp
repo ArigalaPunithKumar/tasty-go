@@ -47,8 +47,8 @@
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>My Orders &amp; Live Tracking — TastyGo</title>
-	<link rel="stylesheet" href="assets/css/tokens.css?v=20261216d">
-	<link rel="stylesheet" href="assets/css/mvc.css?v=20261216d">
+	<link rel="stylesheet" href="assets/css/tokens.css?v=20261217m">
+	<link rel="stylesheet" href="assets/css/mvc.css?v=20261217m">
 </head>
 <body class="mvc-body">
 	<%@ include file="/WEB-INF/includes/mvc-navbar.jspf" %>

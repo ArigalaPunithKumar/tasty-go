@@ -226,6 +226,7 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 			widenImagePathColumn(con, "MENU_ITEM");
 			seedInitialCatalogIfEmpty(con);
 			assignDistinctRestaurantImages(con);
+			syncMatchingMenuItemImagesAndDescriptions(con);
 			return "OK";
 		} catch (SQLException e) {
 			return e.getMessage();
@@ -287,18 +288,18 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 					+ "(5, 'Burger Junction', 'Smash Burgers, Fries, Shakes', 22, 'HSR Layout Sector 1, Bengaluru', " + partnerId + ", 4.5, TRUE, 'https://www.themealdb.com/images/media/meals/44bzep1761848278.jpg')");
 
 			st.executeUpdate("INSERT INTO MENU_ITEM (restaurant_id, item_name, description, price, category, is_veg, is_available, image_path) VALUES "
-					+ "(1, 'Paneer Butter Masala', 'Silky tomato-cashew makhani gravy with char-grilled malai paneer.', 289.00, 'Main Course', TRUE, TRUE, 'assets/images/dish-north-indian.jpg'), "
-					+ "(1, 'Butter Garlic Naan (2 pcs)', 'Clay-oven naan brushed with melted garlic butter and coriander.', 99.00, 'Breads', TRUE, TRUE, 'assets/images/dish-north-indian.jpg'), "
-					+ "(1, 'Smoky Paneer Tikka Roll', 'Flaky paratha wrapped with tandoori paneer and mint chutney.', 199.00, 'Rolls', TRUE, TRUE, 'assets/images/dish-rolls.jpg'), "
-					+ "(2, 'Chicken Biryani', 'Royal Hyderabadi dum biryani layered with saffron basmati and spiced chicken.', 349.00, 'Biryani', FALSE, TRUE, 'assets/images/dish-biryani.jpg'), "
-					+ "(2, 'Subz Zafrani Dum Biryani', 'Fragrant basmati rice cooked on dum with saffron, cashews, and spiced vegetables.', 279.00, 'Biryani', TRUE, TRUE, 'assets/images/dish-biryani.jpg'), "
-					+ "(2, 'Saffron Pistachio Kulfi', 'Creamy earthen-pot kulfi topped with roasted pistachios and saffron.', 139.00, 'Desserts', TRUE, TRUE, 'assets/images/dish-icecream.jpg'), "
-					+ "(3, 'Margherita Pizza', 'Wood-fired sourdough crust topped with San Marzano tomatoes and basil.', 399.00, 'Pizza', TRUE, TRUE, 'assets/images/dish-pizza.jpg'), "
-					+ "(3, 'Molten Chocolate Lava Cake', 'Warm dark Belgian chocolate cake with a flowing ganache center.', 189.00, 'Desserts', TRUE, TRUE, 'assets/images/dish-dessert.jpg'), "
-					+ "(4, 'Masala Dosa', 'Crispy golden ghee roast dosa with spiced potato masala, coconut chutney, and sambar.', 169.00, 'South Indian', TRUE, TRUE, 'assets/images/dish-south-indian.jpg'), "
-					+ "(4, 'Classic Iced Filter Coffee', 'Authentic South Indian coffee decoction over chilled frothy milk.', 119.00, 'Beverages', TRUE, TRUE, 'assets/images/dish-beverage.jpg'), "
-					+ "(5, 'Classic Chicken Burger', 'Double-seared smashed chicken patty with melted cheddar and brioche bun.', 259.00, 'Burgers', FALSE, TRUE, 'assets/images/dish-burger.jpg'), "
-					+ "(5, 'Peri-Peri Crispy Fries & Shake', 'Golden spiced fries paired with a chilled mango cooler.', 179.00, 'Beverages', TRUE, TRUE, 'assets/images/dish-beverage.jpg')");
+					+ "(1, 'Paneer Butter Masala', 'Rich creamy tomato-cashew makhani gravy with char-grilled paneer cubes.', 289.00, 'Main Course', TRUE, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Shahi_panner.jpg/960px-Shahi_panner.jpg'), "
+					+ "(1, 'Butter Garlic Naan (2 pcs)', 'Clay-oven naan brushed with melted garlic butter and fresh coriander.', 99.00, 'Breads', TRUE, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Annapurna_Naan.jpg/960px-Annapurna_Naan.jpg'), "
+					+ "(1, 'Smoky Paneer Tikka Roll', 'Flaky paratha wrapped with smoky tandoori paneer and house mint chutney.', 199.00, 'Rolls', TRUE, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Kolkata_Rolls.jpg/960px-Kolkata_Rolls.jpg'), "
+					+ "(2, 'Chicken Biryani', 'Royal Hyderabadi dum biryani layered with saffron basmati and tender spiced chicken.', 349.00, 'Biryani', FALSE, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Hyderabadi_Chicken_Biryani.jpg/960px-Hyderabadi_Chicken_Biryani.jpg'), "
+					+ "(2, 'Subz Zafrani Dum Biryani', 'Fragrant spiced vegetable tehri-style dum rice served with fresh salad.', 279.00, 'Biryani', TRUE, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Tehri_With_Kachumbar_Salad.JPG/960px-Tehri_With_Kachumbar_Salad.JPG'), "
+					+ "(2, 'Saffron Pistachio Kulfi', 'Traditional matka kulfi topped with roasted pistachios and saffron strands.', 139.00, 'Desserts', TRUE, TRUE, 'https://upload.wikimedia.org/wikipedia/commons/8/8a/Matka_kulfi.jpg'), "
+					+ "(3, 'Margherita Pizza', 'Wood-fired sourdough pizza topped with tomato sauce, fresh mozzarella, and basil.', 399.00, 'Pizza', TRUE, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Pizza-3007395.jpg/960px-Pizza-3007395.jpg'), "
+					+ "(3, 'Molten Chocolate Lava Cake', 'Warm dark chocolate fudge cake layered with rich chocolate ganache.', 189.00, 'Desserts', TRUE, TRUE, 'https://upload.wikimedia.org/wikipedia/commons/5/55/Chocolate_fudge_cake.jpg'), "
+					+ "(4, 'Masala Dosa', 'Crispy golden ghee roast dosa served with potato masala, coconut chutney, and sambar.', 169.00, 'South Indian', TRUE, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Masala_Dosa_2023.jpg/960px-Masala_Dosa_2023.jpg'), "
+					+ "(4, 'Classic Iced Filter Coffee', 'Authentic South Indian coffee-chicory decoction served with frothy milk.', 119.00, 'Beverages', TRUE, TRUE, 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Filter_kaapi.JPG/960px-Filter_kaapi.JPG'), "
+					+ "(5, 'Classic Chicken Burger', 'Double-seared burger patty with melted cheddar, crisp lettuce, and brioche bun.', 259.00, 'Burgers', FALSE, TRUE, 'https://www.themealdb.com/images/media/meals/44bzep1761848278.jpg'), "
+					+ "(5, 'Peri-Peri Crispy Fries', 'Golden crisp French fries seasoned with tangy peri-peri spice.', 179.00, 'Starters', TRUE, TRUE, 'https://upload.wikimedia.org/wikipedia/commons/8/83/French_Fries.JPG')");
 		}
 	}
 
@@ -327,11 +328,10 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 		);
 		List<String> biryaniPool = Arrays.asList(
 				"https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Hyderabadi_Chicken_Biryani.jpg/960px-Hyderabadi_Chicken_Biryani.jpg",
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/%22Hyderabadi_Dum_Biryani%22.jpg/960px-%22Hyderabadi_Dum_Biryani%22.jpg",
+				"https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Kolkata_mutton_biryani.jpg/960px-Kolkata_mutton_biryani.jpg",
 				"https://www.themealdb.com/images/media/meals/xrttsx1487339558.jpg",
-				"https://www.themealdb.com/images/media/meals/er4d081765186828.jpg",
-				"https://www.themealdb.com/images/media/meals/wyxwsp1486979827.jpg",
-				"https://www.themealdb.com/images/media/meals/qptpvt1487339892.jpg",
-				"https://upload.wikimedia.org/wikipedia/commons/e/e1/Chickentandoori.jpg"
+				"https://www.themealdb.com/images/media/meals/er4d081765186828.jpg"
 		);
 		List<String> northIndianPool = Arrays.asList(
 				"https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg/960px-Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg",
@@ -396,14 +396,16 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 				String name = ((String) row[1] != null ? (String) row[1] : "").toLowerCase();
 				String cuisine = ((String) row[2] != null ? (String) row[2] : "").toLowerCase();
 				String img = (String) row[3];
+				String text = name + " " + cuisine;
+				boolean isBiryaniPlace = text.contains("biryani") || text.contains("biriyani") || text.contains("hyderabadi") || text.contains("paradise") || text.contains("aromas");
+				boolean biryaniMismatch = isBiryaniPlace && img != null && !biryaniPool.contains(img);
 
-				boolean needsDirectUrl = (img == null || img.trim().isEmpty() || img.startsWith("assets/") || seenAssigned.contains(img));
+				boolean needsDirectUrl = (img == null || img.trim().isEmpty() || img.startsWith("assets/") || seenAssigned.contains(img) || biryaniMismatch);
 				if (!needsDirectUrl) {
 					seenAssigned.add(img);
 					continue;
 				}
 
-				String text = name + " " + cuisine;
 				List<String> preferred;
 				if (text.contains("pizza") || text.contains("italian")) {
 					preferred = pizzaPool;
@@ -411,7 +413,7 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 					preferred = burgerPool;
 				} else if (text.contains("south indian") || text.contains("dosa") || text.contains("idli") || text.contains("ruchis")) {
 					preferred = southIndianPool;
-				} else if (text.contains("biryani") || text.contains("biriyani") || text.contains("hyderabadi") || text.contains("paradise") || text.contains("aromas")) {
+				} else if (isBiryaniPlace) {
 					preferred = biryaniPool;
 				} else if (text.contains("andhra") || text.contains("nagarjuna") || text.contains("shanmukha")) {
 					preferred = andhraPool;
@@ -449,5 +451,110 @@ public class DatabaseBootstrapListener implements ServletContextListener {
 			}
 		}
 		return null;
+	}
+
+	private static void syncMatchingMenuItemImagesAndDescriptions(Connection con) throws SQLException {
+		List<Object[]> items = new ArrayList<>();
+		try (Statement st = con.createStatement();
+			 ResultSet rs = st.executeQuery("SELECT menu_item_id, item_name, description, image_path FROM MENU_ITEM ORDER BY menu_item_id ASC")) {
+			while (rs.next()) {
+				items.add(new Object[] {
+						rs.getInt("menu_item_id"),
+						rs.getString("item_name"),
+						rs.getString("description"),
+						rs.getString("image_path")
+				});
+			}
+		}
+
+		try (PreparedStatement upd = con.prepareStatement("UPDATE MENU_ITEM SET item_name = ?, image_path = ?, description = ? WHERE menu_item_id = ?")) {
+			for (Object[] row : items) {
+				int id = (Integer) row[0];
+				String itemName = row[1] != null ? (String) row[1] : "";
+				String desc = row[2] != null ? (String) row[2] : "";
+				String curImg = row[3] != null ? (String) row[3] : "";
+				String lower = itemName.toLowerCase();
+
+				String targetName = itemName;
+				String targetImg = null;
+				String targetDesc = desc;
+				boolean forceMismatchFix = false;
+
+				if (lower.contains("naan")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4e/Annapurna_Naan.jpg/960px-Annapurna_Naan.jpg";
+				} else if (lower.contains("dosa")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/ba/Masala_Dosa_2023.jpg/960px-Masala_Dosa_2023.jpg";
+				} else if (lower.contains("idli")) {
+					targetImg = "https://upload.wikimedia.org/wikipedia/commons/1/11/Idli_Sambar.JPG";
+				} else if (lower.contains("vada")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/Medu_Vadas.JPG/960px-Medu_Vadas.JPG";
+				} else if (lower.contains("samosa")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Samosas%2C_snack_food_at_Wikipedia%27s_16th_Birthday_celebration_in_Chittagong_%2801%29.jpg/960px-Samosas%2C_snack_food_at_Wikipedia%27s_16th_Birthday_celebration_in_Chittagong_%2801%29.jpg";
+				} else if (lower.contains("kulfi")) {
+					targetImg = "https://upload.wikimedia.org/wikipedia/commons/8/8a/Matka_kulfi.jpg";
+				} else if (lower.contains("payasam") || lower.contains("kheer")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/Kheer.jpg/960px-Kheer.jpg";
+				} else if (lower.contains("gulab") || lower.contains("jamun")) {
+					targetImg = "https://upload.wikimedia.org/wikipedia/commons/c/c1/Gulab-jamun-wallpaper-1.jpg";
+				} else if (lower.contains("lava cake") || lower.contains("chocolate")) {
+					targetImg = "https://upload.wikimedia.org/wikipedia/commons/5/55/Chocolate_fudge_cake.jpg";
+				} else if (lower.contains("pizza")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/91/Pizza-3007395.jpg/960px-Pizza-3007395.jpg";
+				} else if (lower.contains("burger")) {
+					targetImg = "https://www.themealdb.com/images/media/meals/44bzep1761848278.jpg";
+				} else if (lower.contains("fries")) {
+					targetImg = "https://upload.wikimedia.org/wikipedia/commons/8/83/French_Fries.JPG";
+					if ("Peri-Peri Crispy Fries & Shake".equalsIgnoreCase(itemName)) {
+						targetName = "Peri-Peri Crispy Fries";
+						forceMismatchFix = true;
+					}
+					if (desc.toLowerCase().contains("mango cooler")) {
+						targetDesc = "Golden crisp French fries seasoned with tangy peri-peri spice.";
+					}
+				} else if (lower.contains("butter chicken")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg/960px-Butter_Chicken_%26_Butter_Naan_-_Home_-_Chandigarh_-_India_-_0006.jpg";
+				} else if (lower.contains("matar paneer")) {
+					targetImg = "https://www.themealdb.com/images/media/meals/xxpqsy1511452222.jpg";
+				} else if (lower.contains("paneer") && (lower.contains("butter") || lower.contains("shahi") || lower.contains("combo"))) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Shahi_panner.jpg/960px-Shahi_panner.jpg";
+				} else if (lower.contains("roll")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fc/Kolkata_Rolls.jpg/960px-Kolkata_Rolls.jpg";
+					if (curImg.contains("Tandoorimumbai") || desc.toLowerCase().contains("skewers")) {
+						targetDesc = "Flaky paratha wrapped with smoky tandoori paneer and house mint chutney.";
+						forceMismatchFix = true;
+					}
+				} else if (lower.contains("tikka") || lower.contains("tandoori")) {
+					targetImg = "https://upload.wikimedia.org/wikipedia/commons/b/bd/Tandoorimumbai.jpg";
+				} else if ((lower.contains("veg") || lower.contains("subz")) && lower.contains("biryani")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6c/Tehri_With_Kachumbar_Salad.JPG/960px-Tehri_With_Kachumbar_Salad.JPG";
+					if (curImg.contains("Hyderabadi_Chicken_Biryani")) {
+						forceMismatchFix = true;
+					}
+				} else if (lower.contains("mutton") && (lower.contains("biryani") || lower.contains("biriyani"))) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/1a/Kolkata_mutton_biryani.jpg/960px-Kolkata_mutton_biryani.jpg";
+				} else if (lower.contains("biryani") || lower.contains("biriyani")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Hyderabadi_Chicken_Biryani.jpg/960px-Hyderabadi_Chicken_Biryani.jpg";
+				} else if (lower.contains("dal") || lower.contains("thali") || lower.contains("meal")) {
+					targetImg = "https://www.themealdb.com/images/media/meals/wuxrtu1483564410.jpg";
+				} else if (lower.contains("chow mein") || lower.contains("noodles")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/Homemade_Chow_mein_with_shrimps_and_meat_with_a_choy_and_Choung.jpg/960px-Homemade_Chow_mein_with_shrimps_and_meat_with_a_choy_and_Choung.jpg";
+				} else if (lower.contains("coffee")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/51/Filter_kaapi.JPG/960px-Filter_kaapi.JPG";
+					if (curImg.contains("Salt_lassi")) {
+						forceMismatchFix = true;
+					}
+				} else if (lower.contains("lassi") || lower.contains("shake")) {
+					targetImg = "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f1/Salt_lassi.jpg/960px-Salt_lassi.jpg";
+				}
+
+				if (targetImg != null && (curImg.trim().isEmpty() || curImg.startsWith("assets/") || forceMismatchFix || !desc.equals(targetDesc))) {
+					upd.setString(1, targetName);
+					upd.setString(2, targetImg);
+					upd.setString(3, targetDesc);
+					upd.setInt(4, id);
+					upd.executeUpdate();
+				}
+			}
+		}
 	}
 }
